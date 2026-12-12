@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>怡仁堂燈光模擬器</title>
+<style>
+:root{--bg:#121014;--panel:#1c1920;--line:#2e2a33;--text:#ece8ef;--mute:#9a93a3;--accent:#ffb347;--green:#2f8f4e}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px 4px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;letter-spacing:.04em}
+header .t{flex:1;min-width:200px}
+header input{background:transparent;border:0;border-bottom:1px dashed #4a4352;color:var(--text);font:inherit;font-size:15px;padding:2px 0;width:100%;max-width:340px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:8px 18px 22px}
+@media(max-width:940px){.wrap{grid-template-columns:1fr}}
+.stagebox{background:#000;border-radius:12px;overflow:hidden;position:relative;border:1px solid var(--line)}
+canvas{display:block;width:100%;height:auto}
+.hud{position:absolute;left:12px;top:10px;font-size:12px;color:#fff;background:rgba(0,0,0,.5);padding:4px 9px;border-radius:6px;max-width:75%}
+.hud b{color:var(--accent)}
+.side{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 13px}
+.card h2{font-size:13px;margin:0 0 9px;color:var(--mute);font-weight:600;letter-spacing:.06em}
+.tabs{display:flex;gap:4px;margin:-2px 0 10px}
+.tabs button{flex:1;padding:7px 4px}
+button{background:#2a2630;color:var(--text);border:1px solid #3b3542;border-radius:8px;padding:7px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:#5b5264}
+button.on{background:var(--accent);color:#221a10;border-color:var(--accent);font-weight:600}
+button.go{background:var(--green);border-color:var(--green);font-weight:700;font-size:16px;padding:9px}
+button.pri{background:#3a2c18;border-color:var(--accent);color:var(--accent);font-weight:600}
+button.del{color:#ff8a8a}
+button:disabled{opacity:.4;cursor:default}
+select,.inp{width:100%;background:#2a2630;color:var(--text);border:1px solid #3b3542;border-radius:8px;padding:7px;font:inherit}
+.fx{display:grid;grid-template-columns:22px 1fr 92px 34px;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.fx:first-child{border-top:0}
+.fx label{cursor:pointer}
+.fx small{display:block;color:var(--mute);font-size:11.5px;line-height:1.3}
+.fx .v{font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent)}
+.sub{grid-column:2/5;display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.zones{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:126px}
+.zones button{padding:3px 0;font-size:11px;border-radius:5px}
+.sw{width:22px;height:22px;border-radius:50%;border:2px solid #0006;cursor:pointer;padding:0}
+.sw.on{outline:2px solid #fff;outline-offset:1px}
+.colbox{display:flex;flex-direction:column;gap:7px;width:100%}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;font-size:12px;border-radius:14px}
+.chip i{width:13px;height:13px;border-radius:50%;display:inline-block;border:1px solid #0006}
+.chip.act{border-color:#fff;background:#3a3440}
+button.small{padding:3px 8px;font-size:12px;border-radius:14px}
+.spec{display:flex;flex-direction:column;gap:4px}
+.spec label{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.spec input[type=range]{-webkit-appearance:none;appearance:none;height:14px;border-radius:7px;outline:none;accent-color:auto}
+.spec .hue{background:linear-gradient(90deg,#f00,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00)}
+.spec .sat{background:linear-gradient(90deg,#fff,var(--c,#f00))}
+.spec input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid #222;box-shadow:0 0 0 1px #fff8}
+.spec input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #222}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.cuelist{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.cue{display:grid;grid-template-columns:30px 1fr auto;gap:6px;padding:6px 8px;border-top:1px solid var(--line);cursor:pointer;font-size:12.5px;align-items:center}
+.cue:first-child{border-top:0}
+.cue:hover{background:#26222b}
+.cue.cur{background:#3a2c18}
+.cue .n{color:var(--accent);font-weight:700}
+.cue .g{color:var(--mute);font-size:11.5px}
+.cue .tm{font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px}
+.empty{padding:18px 10px;color:var(--mute);font-size:12.5px;text-align:center}
+.form{display:grid;grid-template-columns:62px 1fr;gap:6px 8px;align-items:center;font-size:12.5px;margin-top:8px}
+.form label{color:var(--mute)}
+.mini{font-size:11.5px;color:var(--mute)}
+.dirty{color:var(--accent);font-size:12px}
+.player{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.prow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wavebox{position:relative;margin-top:8px;border-radius:8px;overflow:hidden;background:#141217;border:1px solid var(--line)}
+#wave{display:block;width:100%;height:75px;cursor:pointer;touch-action:none}
+.wavehint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 14px;color:var(--mute);font-size:12.5px;pointer-events:none}
+.player input[type=range]{flex:1;min-width:140px}
+.player .time{font-variant-numeric:tabular-nums;font-size:13px;min-width:92px;text-align:center}
+.help{font-size:13px;line-height:1.65;color:#ddd6e2}
+.help h3{font-size:13.5px;margin:12px 0 4px;color:var(--accent)}
+.help h3:first-child{margin-top:0}
+.help p{margin:0 0 6px}
+.help ol{margin:0 0 6px;padding-left:20px}
+.help dt{font-weight:600;margin-top:6px}
+.help dd{margin:0 0 2px;color:var(--mute)}
+textarea{width:100%;height:150px;background:#161419;color:var(--text);border:1px solid #3b3542;border-radius:8px;font:12px/1.5 ui-monospace,Menlo,monospace;padding:8px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#2f8f4e;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;opacity:0;transition:.25s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+ <h1>怡仁堂燈光模擬器</h1>
+ <div class="t"><input id="title" placeholder="你的節目名稱（例如：B15 大二舞）" aria-label="節目名稱"></div>
+ <button id="helpBtn">使用說明</button>
+</header>
+<div class="wrap">
+ <div>
+  <div class="stagebox"><canvas id="cv" width="1280" height="720"></canvas><div class="hud" id="hud">手動模式</div></div>
+  <div class="player">
+   <div class="prow">
+    <button id="pickAudio">🎵 匯入音檔</button><input type="file" id="audioFile" accept="audio/*,.mp3,.m4a,.wav,.aac" hidden>
+    <button id="back5" disabled title="倒退 5 秒">⟲5</button><button id="play" disabled title="播放／暫停（P）">▶</button><button id="fwd5" disabled title="快轉 5 秒">5⟳</button>
+    <span class="time" id="time">0:00 / 0:00</span>
+    <span style="flex:1"></span>
+    <label class="mini"><input type="checkbox" id="follow" checked> 播放時照時間自動換燈</label>
+    <button class="pri" id="mark" disabled>📍 在 0:00 存燈光（M）</button>
+   </div>
+   <div class="wavebox"><canvas id="wave" width="1600" height="150"></canvas><div class="wavehint" id="wavehint">匯入音檔後這裡會出現音波。點一下音波跳到那個時間；黃色線是你存的燈光，可以拖曳調整時間。</div></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+   <span class="mini">快速套用：</span><button data-p="dark">全暗</button><button data-p="full">全亮</button><button data-p="host">主持位</button><button data-p="photo">大合照</button><button data-p="mood">低亮度藍</button>
+   <span style="flex:1"></span>
+   <span class="mini">站位：在舞台上拖曳人物</span><button id="addP" class="small">＋ 人</button><button id="rmP" class="small">－ 人</button><label class="mini"><input type="checkbox" id="dead"> 標出死角</label><label class="mini"><input type="checkbox" id="people" checked> 顯示表演者</label>
+  </div>
+ </div>
+ <div class="side">
+  <div class="card">
+   <div class="tabs"><button data-tab="cues" class="on">我的 cue 表</button><button data-tab="fx">調燈光</button><button data-tab="io">存檔／匯出</button></div>
+   <div id="tab-cues">
+    <div class="row"><button id="back">◀</button><button class="go" id="go" style="flex:1">GO ▶</button></div>
+    <div class="row" style="margin-top:6px"><button id="auto" style="flex:1">▶ 自動播放全部 cue</button></div>
+    <div id="editor"></div>
+    <div class="row" style="margin-top:8px"><button class="pri" id="add" style="flex:1">＋ 把現在的燈存成新 cue</button></div>
+    <div class="cuelist" id="clist"></div>
+   </div>
+   <div id="tab-fx" hidden><div id="fxs"></div>
+    <div class="fx"><span></span><div>總亮度<small>所有燈一起調</small></div><input type="range" min="0" max="100" id="master" value="100"><span class="v" id="masterV">100</span></div>
+    <p class="mini" style="margin:8px 0 0">調好之後，到「我的 cue 表」按「把現在的燈存成新 cue」，或選一個 cue 按「更新這個 cue」。</p>
+   </div>
+   <div id="tab-io" hidden>
+    <h2 style="margin:0 0 6px">方式一：匯入已寫好的燈光表</h2>
+    <p class="mini" style="margin:0 0 6px">每列一個 cue，各欄以 Tab 分隔（可直接從試算表複製貼上）。第一列請放欄位名稱：時間、段落、GO 時機、照明區位、燈具、顏色、轉換、備註。</p>
+    <textarea id="imp" placeholder="時間	段落	GO 時機	照明區位	燈具	顏色	轉換	備註"></textarea>
+    <div class="row" style="margin-top:6px"><button id="impSample" style="flex:1">填入範本</button><button class="pri" id="impGo" style="flex:1">匯入並產生燈光</button></div>
+    <h2 style="margin:16px 0 6px">方式二：匯出模擬結果</h2>
+    <p class="mini" style="margin:0 0 6px">以下文字版可直接貼入技術需求表或 Google 試算表；效果圖為每個 cue 的模擬畫面，可附於技術需求表供燈控參考。</p>
+    <textarea id="txt" readonly></textarea>
+    <div class="row" style="margin-top:6px"><button id="copy" style="flex:1">複製文字版</button><button id="csv" style="flex:1">下載 .csv</button></div>
+    <div class="row" style="margin-top:6px"><button class="pri" id="sheet" style="flex:1">🖼 匯出效果圖（全部 cue）</button></div>
+    <h2 style="margin:16px 0 6px">存檔與分享</h2>
+    <p class="mini" style="margin:0 0 6px">cue 表會自動存在本機瀏覽器中。如需換電腦或交給他人，請下載 cue 檔；無法下載時，可改用「複製 cue 檔內容」傳送文字。</p>
+    <div class="row"><button id="dl" style="flex:1">⬇ 下載 cue 檔（.json）</button><button id="ul" style="flex:1">⬆ 讀取 cue 檔</button><input type="file" id="ulFile" accept=".json,application/json" hidden></div>
+    <div class="row" style="margin-top:6px"><button id="pasteBtn" style="flex:1">貼上 cue 檔內容</button></div>
+    <div id="jsonBox" hidden style="margin-top:6px"><textarea id="json" placeholder="cue 檔內容"></textarea><div class="row" style="margin-top:6px"><button id="jsonCopy" style="flex:1">複製 cue 檔內容</button><button id="jsonLoad" style="flex:1">讀取貼上的內容</button></div></div>
+    <h2 style="margin:16px 0 6px">範例</h2>
+    <select id="example"></select>
+    <div class="row" style="margin-top:6px"><button id="loadEx" style="flex:1">載入範例（將取代目前的 cue 表）</button></div>
+    <div class="row" style="margin-top:10px"><button class="del" id="clear" style="flex:1">清空 cue 表</button></div>
+   </div>
+  </div>
+ </div>
+</div>
+<div class="card" id="help" hidden style="margin:0 18px 22px">
+ <div class="help">
+  <h3>用途</h3>
+  <p>本模擬器依怡仁堂舞台與燈具配置製作，供表演者、活動股及燈控組於演出前規劃與確認燈光。畫面為示意效果，實際亮度與色彩仍以現場彩排為準。</p>
+  <h3>使用方式一：先撰寫燈光表，再檢視效果</h3>
+  <ol>
+   <li>依技術需求表格式撰寫燈光表（時間、段落、GO 時機、照明區位、燈具、顏色、轉換、備註）。</li>
+   <li>於「存檔／匯出」分頁，將燈光表貼入「匯入已寫好的燈光表」，按「匯入並產生燈光」。可先按「填入範本」參考格式。</li>
+   <li>匯入演出音檔後，按「▶ 自動播放全部 cue」，燈光將依時間自動切換，以確認效果是否符合預期。</li>
+  </ol>
+  <h3>使用方式二：於模擬器試做，再匯出燈光表</h3>
+  <ol>
+   <li>按「🎵 匯入音檔」載入演出音樂。音檔僅於本機播放，不會上傳。</li>
+   <li>播放至需換燈處暫停（或點選音波直接跳至該時間），於「調燈光」分頁設定燈具、亮度、顏色與區位，並於舞台上拖曳人物調整站位。</li>
+   <li>按「📍 在 X:XX 存燈光」（鍵盤 M），即於該時間點存成一個 cue；同一時間點再次儲存將覆蓋原設定。音波上的黃色線為已儲存的 cue，可拖曳調整時間。</li>
+   <li>完成後自動播放全片檢查，再於「存檔／匯出」分頁複製文字版、下載 .csv 或匯出效果圖，連同 cue 檔一併交予活動股及燈控組。</li>
+  </ol>
+  <h3>活動股及燈控組</h3>
+  <p>請以「讀取 cue 檔」或「貼上 cue 檔內容」開啟表演者提供之檔案，按 GO 或空白鍵逐一檢視。如需調整，修改後按「更新這個 cue」。「範例」收錄 115 學年度會慶暨臺馬之夜各節目之燈光設定，可供參考。</p>
+  <h3>注意事項</h3>
+  <ol>
+   <li>每個 cue 皆會記錄當下的燈光與站位；不同段落如有走位，請分別調整後再儲存。</li>
+   <li>cue 表僅存於目前使用的瀏覽器，清除瀏覽資料或更換裝置即無法讀取，請定期下載 cue 檔備份。</li>
+   <li>閃燈與煙霧機使用前須經燈控組確認，煙霧機原則上僅短暫使用。</li>
+   <li>正式演出前，仍須依模擬結果於現場彩排逐一對燈。</li>
+  </ol>
+  <h3>燈具說明</h3>
+  <dl>
+   <dt>場燈（日光燈）</dt><dd>觀眾席照明。用於開場前、中場休息、大合照及散場，演出期間原則上關閉。</dd>
+   <dt>正面光（面燈）</dt><dd>自正面照射表演者，使臉部清晰可見。演唱、致詞、謝幕等需清楚呈現的段落應開啟。</dd>
+   <dt>包廂燈</dt><dd>自兩側斜向照射，補足側面光線與輪廓，使舞台整體更明亮立體。</dd>
+   <dt>FDL</dt><dd>上方大面積柔光，可提升全台亮度，適用於副歌及高潮段落。</dd>
+   <dt>LECO</dt><dd>上方硬邊白光，可指定照射區位，例如僅照亮舞台中央。</dd>
+   <dt>全彩聚光燈</dt><dd>唯一可變換顏色之燈具。可由光譜自由調色，並可設定多種顏色於不同區位交錯呈現。</dd>
+   <dt>佛氏聚光燈</dt><dd>柔邊圓形光，用於照射單一人物或位置，例如主持人、獨唱者。</dd>
+   <dt>閃燈</dt><dd>白光快速閃爍，適用於重拍與高潮段落，不宜長時間使用。</dd>
+   <dt>煙霧機</dt><dd>使光束清晰可見以營造氛圍，惟會影響視線，宜短暫使用。</dd>
+  </dl>
+  <h3>舞台區位</h3>
+  <p>從觀眾看過去分成九格：後排（靠布幕）左、中、右；中排左、中、右；前排左、中、右。前排再往前的弧形延伸台和兩側台階不在九格裡，是燈光死角。左右以觀眾的方向為準。</p>
+  <h3>死角</h3>
+  <p>怡仁堂舞台燈具皆懸掛於台口後方之燈桿，因此弧形延伸台前緣及兩側邊幕附近（尤以右側出入口旁）光線不足。模擬畫面中上述區域較暗，可勾選「標出死角」檢視。需清楚呈現之動作、站位及發言，請避免安排於死角。</p>
+  <h3>轉換方式</h3>
+  <p>瞬切：燈光立即切換，適用於音樂重拍。漸變：燈光逐漸轉換，適用於抒情段落或段落銜接。</p>
+  <div class="row" style="margin-top:10px"><button id="helpClose">關閉說明</button></div>
+ </div>
+</div>
+<div class="toast" id="toast"></div>
+<div id="imgBox" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:20;overflow:auto;padding:18px;text-align:center"><div class="row" style="justify-content:center;margin-bottom:10px"><span class="mini" style="color:#fff">請於圖片上按右鍵（手機長按）另存圖片。</span><button id="imgClose">關閉</button></div><img id="imgOut" style="max-width:100%;border-radius:8px" alt="燈光效果圖"></div><script>
+const CUES=[{"n": 1, "p": "觀眾進場", "s": "", "go": "17:50 準備開場", "a": "", "l": "場燈（日光燈）", "c": "", "t": "", "note": "全員站好候場標記；攝影開錄"}, {"n": 2, "p": "開場", "s": "", "go": "18:00 主持人上台前", "a": "", "l": "全暗", "c": "", "t": "漸變", "note": "場燈與音樂同步收"}, {"n": 3, "p": "主持人開場", "s": "開場＋介紹：①", "go": "18:00 開場音樂下", "a": "前中", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（主持位）", "c": "", "t": "漸變", "note": ""}, {"n": 4, "p": "① B14teen（大二舞）", "s": "開場", "go": "音樂前，表演者上台", "a": "全台", "l": "全暗，只留全彩低亮度藍光", "c": "低亮度藍", "t": "漸變", "note": "暗中站位、定格"}, {"n": 5, "p": "① B14teen（大二舞）", "s": "鼓點開場", "go": "0:00（鼓點開場，到 0:02）", "a": "中央", "l": "全彩聚光燈＋閃燈", "c": "暖白", "t": "瞬切", "note": "全彩聚光燈隨鼓點閃；若不能閃，維持暗場到 0:02【待確認：新版 9 分鐘音檔，以下時間碼是否仍正確】"}, {"n": 6, "p": "① B14teen（大二舞）", "s": "La La Land", "go": "0:03（前奏，到 0:09）", "a": "全台", "l": "LECO＋全彩＋正面光低亮度", "c": "暖白", "t": "瞬切", "note": ""}, {"n": 7, "p": "① B14teen（大二舞）", "s": "La La Land 小高潮", "go": "0:10（人聲小高潮，到 0:17）", "a": "全台", "l": "加開 FDL，整台亮起", "c": "橙（混暖白）", "t": "瞬切", "note": ""}, {"n": 8, "p": "① B14teen（大二舞）", "s": "La La Land 華爾滋", "go": "0:18（雙人華爾滋，到 0:30）", "a": "全台", "l": "LECO 降亮度", "c": "暖白", "t": "漸變", "note": "柔和浪漫；0:20–0:22 大轉圈時不換燈"}, {"n": 9, "p": "① B14teen（大二舞）", "s": "換人", "go": "0:30–0:32（過渡下台）", "a": "全台", "l": "全暗，只留全彩低亮度藍光", "c": "低亮度藍", "t": "瞬切", "note": "約 1 秒壓暗，Supernova 4 人就位"}, {"n": 10, "p": "① B14teen（大二舞）", "s": "Supernova 前奏", "go": "0:33（hook，到 0:52）", "a": "中央", "l": "佛氏＋全彩，周圍暗", "c": "藍", "t": "瞬切", "note": ""}, {"n": 11, "p": "① B14teen（大二舞）", "s": "Supernova 主歌", "go": "0:53（第一段主歌，到 1:14）；1:35 第一次副歌結束後回到這個燈（主歌 2）", "a": "中前區（跟隨隊形）", "l": "LECO 只開表演者所在區域＋正面光低亮度", "c": "藍（混暖白）", "t": "漸變", "note": ""}, {"n": 12, "p": "① B14teen（大二舞）", "s": "Supernova 副歌（每次）", "go": "1:15（第一次副歌，到 1:34）；2:04 第二次副歌再按一次（到 2:20）", "a": "全台", "l": "LECO 全開＋FDL", "c": "紫↔藍", "t": "瞬切", "note": "副歌重拍可閃；主歌回到上一列【待確認：每次副歌、主歌的時間碼】"}, {"n": 13, "p": "① B14teen（大二舞）", "s": "Supernova 橋段", "go": "2:21（橋段安靜，到 2:36）", "a": "中央", "l": "只留佛氏＋全彩", "c": "紫（低亮度）", "t": "漸變", "note": ""}, {"n": 14, "p": "① B14teen（大二舞）", "s": "Supernova 最後副歌", "go": "2:37（最後一次炸的前段）→ 2:59 最後一次副歌，到 3:31", "a": "全台", "l": "全部燈全開；閃燈", "c": "紅→藍→紫輪流", "t": "瞬切", "note": "彩色燈隨重拍換色，整首最高點"}, {"n": 15, "p": "① B14teen（大二舞）", "s": "換人", "go": "3:32（Supernova 換男生，到 3:35）", "a": "全台", "l": "全暗，只留全彩低亮度藍光", "c": "低亮度藍", "t": "瞬切", "note": "4 女下、6 男上"}, {"n": 16, "p": "① B14teen（大二舞）", "s": "Christmas：Santa Tell Me", "go": "3:36（Santa Tell Me，到 3:57）", "a": "全台", "l": "LECO＋全彩＋正面光低亮度", "c": "紅（混暖白）", "t": "瞬切", "note": ""}, {"n": 17, "p": "① B14teen（大二舞）", "s": "Christmas：Title", "go": "3:58（Title，到 4:14）", "a": "全台", "l": "LECO＋FDL＋全彩聚光燈", "c": "綠（混暖白）", "t": "瞬切", "note": "換歌即換色"}, {"n": 18, "p": "① B14teen（大二舞）", "s": "Diamond 開頭", "go": "4:15 男生換女生 → 4:17 4 個女生中間 pose、1 個女生跳舞過去中間（到 4:24）", "a": "中前區", "l": "全彩對焦表演者＋LECO 低亮度白光", "c": "紫", "t": "瞬切", "note": "6 男趁暗下台；4 個女生在中間 pose，Sihui 跳舞過去中間"}, {"n": 19, "p": "① B14teen（大二舞）", "s": "Diamond 手推", "go": "4:25（手推＋人聲 hook 出來，到 4:32）", "a": "中央→兩側", "l": "LECO 由中間往兩側依序開", "c": "紫", "t": "漸變", "note": ""}, {"n": 20, "p": "① B14teen（大二舞）", "s": "Diamond 主歌", "go": "4:33（主歌，到 5:11）", "a": "全台", "l": "加開 FDL，整台亮起", "c": "紫", "t": "漸變", "note": ""}, {"n": 21, "p": "① B14teen（大二舞）", "s": "Diamond 副歌", "go": "5:12（副歌第一拍，到 5:29）", "a": "全台", "l": "正面光＋包廂燈＋FDL（全亮）＋閃燈", "c": "暖白↔紫", "t": "瞬切", "note": "第一拍閃一下後全亮，像鑽石反光"}, {"n": 22, "p": "① B14teen（大二舞）", "s": "過渡", "go": "5:30–5:32（過渡，Pretty U 的人上場）", "a": "全台", "l": "全暗，只留全彩低亮度藍光", "c": "低亮度藍", "t": "瞬切", "note": ""}, {"n": 23, "p": "① B14teen（大二舞）", "s": "Pretty U", "go": "5:33 rap → 5:40 V 字排開、一排一排跺腳的副歌 → 5:53 最後一段（到 6:06）", "a": "全台", "l": "FDL 全亮＋LECO＋全彩聚光燈", "c": "粉＋藍＋白", "t": "瞬切", "note": "甜美明亮；白光打底（FDL、LECO），全彩燈粉、藍兩色交錯；5:33 rap 藍白為主 → 5:40 副歌加粉 → 5:53 最後一段以粉色為主、再亮一點"}, {"n": 24, "p": "① B14teen（大二舞）", "s": "IMA", "go": "6:07–6:11 過渡全部人上場 → 6:12 全部人一起跳 → 6:23 一組一組做動作（到 6:33）", "a": "全台", "l": "LECO＋全彩", "c": "藍（混暖白）", "t": "瞬切", "note": "副歌重拍可閃"}, {"n": 25, "p": "① B14teen（大二舞）", "s": "What Makes You Beautiful", "go": "6:34 前奏 → 6:42 主歌（到 7:00）", "a": "全台", "l": "LECO＋全彩＋正面光低亮度", "c": "橙", "t": "瞬切", "note": "先不要全亮；7:01–7:03 走位要看得到"}, {"n": 26, "p": "① B14teen（大二舞）", "s": "WMYB 副歌", "go": "7:04（副歌，到 7:38）", "a": "全台＋觀眾席", "l": "FDL 全亮＋場燈", "c": "橙", "t": "瞬切", "note": "場燈帶觀眾合唱【需燈光組同意】"}, {"n": 27, "p": "① B14teen（大二舞）", "s": "Beauty and a Beat", "go": "7:39 過渡拍手走位 → 7:42 整段同一個燈（到 7:56）", "a": "全台", "l": "全彩聚光燈＋正面光", "c": "陽光黃", "t": "瞬切", "note": "場燈關；整段一樣燈光，不換色、不閃；彩排時嚴禁手拋彩帶"}, {"n": 28, "p": "① B14teen（大二舞）", "s": "拍 0.5、謝幕", "go": "7:57 家弘拿手機出來、全部聚集到中間拍照（到 8:08）→ 8:09 亮燈鞠躬", "a": "全台＋觀眾席", "l": "正面光＋包廂燈全開＋場燈", "c": "暖白", "t": "瞬切", "note": "臉要拍得清楚；按快門那一下閃一次；8:09 鞠躬時保持全亮"}, {"n": 29, "p": "① B14teen（大二舞）", "s": "結束", "go": "鞠躬完、男生下台後", "a": "全台", "l": "全暗", "c": "", "t": "漸變", "note": "男生下台後燈暗"}, {"n": 30, "p": "轉場", "s": "主持串場＋介紹：②", "go": "18:13 ① 謝幕、暗場後", "a": "前中", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（主持位）", "c": "", "t": "漸變", "note": "主持講完後暗場"}, {"n": 31, "p": "② 梁蔡又賢又恬《對等關係》", "s": "開場前", "go": "表演者就位", "a": "全暗", "l": "全暗", "c": "", "t": "瞬切", "note": "用 mic 4·5（賢嘉上台）"}, {"n": 32, "p": "② 梁蔡又賢又恬《對等關係》", "s": "前奏", "go": "伴奏開始", "a": "中央（低亮度）", "l": "全彩聚光燈", "c": "紫", "t": "漸變", "note": "漸亮；煙霧只噴一次"}, {"n": 33, "p": "② 梁蔡又賢又恬《對等關係》", "s": "主歌", "go": "第一段歌詞開始", "a": "中央", "l": "全彩聚光燈", "c": "紫＋柔白", "t": "漸變", "note": ""}, {"n": 34, "p": "② 梁蔡又賢又恬《對等關係》", "s": "副歌", "go": "第一段副歌首句", "a": "中央及周圍", "l": "LECO＋FDL＋全彩聚光燈", "c": "白光增強", "t": "漸變", "note": "漸亮"}, {"n": 35, "p": "② 梁蔡又賢又恬《對等關係》", "s": "最後副歌", "go": "最後一次副歌首句", "a": "中央及周圍", "l": "LECO＋FDL＋全彩聚光燈", "c": "紫白光增強", "t": "漸變", "note": "漸亮"}, {"n": 36, "p": "② 梁蔡又賢又恬《對等關係》", "s": "結束", "go": "最後一句唱完、尾奏結束", "a": "全台", "l": "全暗", "c": "", "t": "漸變", "note": "漸暗"}, {"n": 37, "p": "轉場", "s": "主持串場＋介紹：③", "go": "18:20 ② 謝幕、暗場後", "a": "前中", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（主持位）", "c": "", "t": "漸變", "note": "主持講完後暗場；有線 mic 線要夠長走到正中央"}, {"n": 38, "p": "③ 黃敬良《If I Ain't Got You》＋《Wonderful Tonight》", "s": "If I Ain't Got You", "go": "0:00 伴奏開始播放", "a": "中央（聚焦人物）", "l": "佛氏＋全彩（紫）", "c": "紫", "t": "漸變", "note": "溫暖＋曖昧；純唱，播伴奏音檔（兩首同一個檔）"}, {"n": 39, "p": "③ 黃敬良《If I Ain't Got You》＋《Wonderful Tonight》", "s": "換歌", "go": "3:40", "a": "中央", "l": "全暗，只留全彩低亮度藍光", "c": "低亮度藍", "t": "漸變", "note": "暗場"}, {"n": 40, "p": "③ 黃敬良《If I Ain't Got You》＋《Wonderful Tonight》", "s": "Wonderful Tonight", "go": "3:48", "a": "中央（聚焦人物）", "l": "佛氏＋全彩（藍）", "c": "藍", "t": "漸變", "note": ""}, {"n": 41, "p": "③ 黃敬良《If I Ain't Got You》＋《Wonderful Tonight》", "s": "結束", "go": "7:32", "a": "中央", "l": "佛氏", "c": "黃", "t": "漸變", "note": "鞠躬離場"}, {"n": 42, "p": "轉場", "s": "主持串場＋介紹：抽獎", "go": "18:27 ③ 謝幕、暗場後", "a": "前中", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（主持位）", "c": "", "t": "漸變", "note": ""}, {"n": 43, "p": "抽獎", "s": "抽獎進行（僑陸組思瑋哥上台抽）", "go": "18:28 主持人請思瑋哥上台", "a": "前中", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（主持位）", "c": "", "t": "漸變", "note": "僑陸組思瑋哥上台抽獎，站前中；一次抽完 22 份：小獎 Voucher×14 → 三獎調酒折價券×5 → 二獎小米行動電源×2 → 大獎 3000 元桌遊×1；純唱名不拍照，散場後到堂外領獎檯領取"}, {"n": 45, "p": "致辭＋會慶", "s": "總召致辭（筱千）", "go": "18:48", "a": "前中", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（致詞位）", "c": "", "t": "漸變", "note": ""}, {"n": 46, "p": "致辭＋會慶", "s": "會長致辭（玟錡）", "go": "18:50", "a": "前中", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（致詞位）", "c": "", "t": "漸變", "note": "玟錡上台時舜言獨自控燈"}, {"n": 47, "p": "致辭＋會慶", "s": "思瑋哥致辭（僑陸組）", "go": "18:52", "a": "前中", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（致詞位）", "c": "", "t": "漸變", "note": "筱千、玟錡台下準備切蛋糕"}, {"n": 48, "p": "致辭＋會慶", "s": "會慶切蛋糕", "go": "18:54 上蛋糕", "a": "中央", "l": "正面光低亮度＋全彩聚光燈", "c": "暖黃", "t": "漸變", "note": "筱千、玟錡、Ray 切蛋糕；禮儀邀嘉賓上下台；放生日歌全場一起唱"}, {"n": 49, "p": "致辭＋會慶", "s": "切蛋糕合影", "go": "生日歌唱完", "a": "全台", "l": "正面光＋包廂燈＋FDL（全亮）", "c": "暖白", "t": "漸變", "note": "臉要拍得清楚"}, {"n": 51, "p": "中場休息", "s": "", "go": "19:00 主持人宣布中場休息", "a": "", "l": "場燈（日光燈）", "c": "", "t": "漸變", "note": "休息 10 分鐘（19:00–19:10）"}, {"n": 52, "p": "中場休息", "s": "下半場開始", "go": "19:10 休息結束", "a": "", "l": "全暗", "c": "", "t": "漸變", "note": "場燈與音樂同步收"}, {"n": 53, "p": "轉場", "s": "主持串場＋介紹：④", "go": "19:10 暗場後", "a": "前中", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（主持位）", "c": "", "t": "漸變", "note": ""}, {"n": 54, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "就位", "go": "表演者上台站位", "a": "全暗", "l": "全暗", "c": "", "t": "瞬切", "note": "站好後才亮燈"}, {"n": 55, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "① 開場", "go": "0:00（音樂一播）", "a": "全台", "l": "全彩聚光燈（低亮度）", "c": "低亮度藍", "t": "漸變", "note": "【待確認：音檔長度】"}, {"n": 56, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "② 第一句 I cannot focus", "go": "0:09（第一句「I cannot focus」）", "a": "全台", "l": "正面光（面燈）＋全彩聚光燈", "c": "天空藍", "t": "瞬切", "note": ""}, {"n": 57, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "③ Dance Break", "go": "0:24（Dance Break 開始）", "a": "全台", "l": "燈全亮（正面光＋包廂燈＋LECO＋FDL）＋全彩聚光燈", "c": "天空藍", "t": "瞬切", "note": ""}, {"n": 58, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "④ Dance Break 結束", "go": "0:54（Dance Break 結束）", "a": "全台", "l": "正面光（面燈）＋全彩聚光燈", "c": "天空藍", "t": "瞬切", "note": "回到②的亮度"}, {"n": 59, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "Focus 結束", "go": "1:10（Focus 結束）", "a": "全台", "l": "全彩聚光燈（低亮度）", "c": "低亮度藍", "t": "漸變", "note": "燈慢慢變暗回到①"}, {"n": 60, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑤ What is Love 開場", "go": "1:16（What is Love 一響）", "a": "全台", "l": "正面光（面燈）＋全彩聚光燈", "c": "櫻花粉", "t": "瞬切", "note": ""}, {"n": 61, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑥ 永豪主歌", "go": "1:28（永豪主歌）", "a": "全台", "l": "燈全亮（正面光＋包廂燈＋LECO＋FDL）＋全彩聚光燈", "c": "櫻花粉", "t": "瞬切", "note": ""}, {"n": 62, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑦ 婉禎 Bridge", "go": "3:54（婉禎 Bridge）", "a": "全台", "l": "正面光（面燈）＋全彩聚光燈", "c": "天空藍", "t": "瞬切", "note": "【待確認：手寫看起來像 3:54，也可能是 3:52】"}, {"n": 63, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑧ What is Love 斜排", "go": "4:17（斜排隊形）", "a": "全台", "l": "燈全亮（正面光＋包廂燈＋LECO＋FDL）＋全彩聚光燈", "c": "天空藍", "t": "瞬切", "note": ""}, {"n": 64, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "What is Love 結束", "go": "4:41（What is Love 結束）", "a": "全台", "l": "全彩聚光燈（低亮度）", "c": "低亮度藍", "t": "漸變", "note": "燈光漸暗回到①"}, {"n": 65, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑨ Red Red 開場", "go": "4:44（Red Red 一響）", "a": "全台", "l": "正面光（面燈）＋全彩聚光燈", "c": "紅", "t": "瞬切", "note": ""}, {"n": 66, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑩ 永豪主歌", "go": "4:52（永豪主歌）", "a": "全台", "l": "燈全亮（正面光＋包廂燈＋LECO＋FDL）＋全彩聚光燈", "c": "紅", "t": "瞬切", "note": ""}, {"n": 67, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "Red Red 結束", "go": "6:47（Red Red 結束）", "a": "全台", "l": "正面光（面燈）＋全彩聚光燈", "c": "紅", "t": "漸變", "note": "燈暗回到⑨的亮度"}, {"n": 68, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑪ Hey Hi 開場", "go": "6:53（Hey Hi 一響）", "a": "全台", "l": "正面光（面燈）＋全彩聚光燈", "c": "薄荷綠", "t": "瞬切", "note": ""}, {"n": 69, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑫ 五人隊形", "go": "7:08（五人隊形站定）", "a": "全台", "l": "燈全亮（正面光＋包廂燈＋LECO＋FDL）＋全彩聚光燈", "c": "薄荷綠", "t": "瞬切", "note": "技術表附五人隊形圖"}, {"n": 70, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "Hey Hi 結束", "go": "7:22（Hey Hi 結束）", "a": "全台", "l": "正面光（面燈）＋全彩聚光燈", "c": "薄荷綠", "t": "漸變", "note": "燈漸暗回到⑪"}, {"n": 71, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑬ Rude 開場", "go": "7:24（Rude 一響）", "a": "全台", "l": "正面光（面燈）＋全彩聚光燈", "c": "櫻花粉", "t": "瞬切", "note": ""}, {"n": 72, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑭ 永豪主歌", "go": "7:39（永豪主歌）", "a": "全台", "l": "燈全亮（正面光＋包廂燈＋LECO＋FDL）＋全彩聚光燈", "c": "天空藍", "t": "瞬切", "note": ""}, {"n": 73, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑮ Rude 副歌", "go": "8:24（Rude 副歌）", "a": "全台", "l": "燈全亮（正面光＋包廂燈＋LECO＋FDL）＋全彩聚光燈", "c": "櫻花粉", "t": "瞬切", "note": ""}, {"n": 74, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑯ 永豪主歌", "go": "8:41（永豪主歌（第二次））", "a": "全台", "l": "燈全亮（正面光＋包廂燈＋LECO＋FDL）＋全彩聚光燈", "c": "天空藍", "t": "瞬切", "note": ""}, {"n": 75, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑰ Rude 副歌", "go": "9:09（Rude 副歌（第二次））", "a": "全台", "l": "燈全亮（正面光＋包廂燈＋LECO＋FDL）＋全彩聚光燈", "c": "櫻花粉", "t": "瞬切", "note": ""}, {"n": 76, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑱ 永豪婉禎", "go": "9:39（永豪、婉禎段落）", "a": "全台", "l": "燈全亮（正面光＋包廂燈＋LECO＋FDL）＋全彩聚光燈", "c": "天空藍", "t": "瞬切", "note": ""}, {"n": 77, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑲ U know what he said to me?", "go": "9:54（「U know what he said to me?」）", "a": "全台", "l": "燈全亮（正面光＋包廂燈＋LECO＋FDL）＋全彩聚光燈", "c": "櫻花粉", "t": "瞬切", "note": ""}, {"n": 78, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "⑳ 一排往前走", "go": "10:24（全員一排往前走）", "a": "全台", "l": "燈全亮（正面光＋包廂燈＋LECO＋FDL）＋全彩聚光燈", "c": "天空藍", "t": "瞬切", "note": ""}, {"n": 79, "p": "④ BE9IN《THE THIRD CHAPTER》", "s": "結束", "go": "音樂播完", "a": "全台", "l": "正面光＋包廂燈＋FDL（全亮）", "c": "暖白", "t": "漸變", "note": "燈亮鞠躬離場"}, {"n": 80, "p": "轉場", "s": "主持串場＋介紹：⑤", "go": "19:23 ④ 謝幕後", "a": "前中", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（主持位）", "c": "", "t": "漸變", "note": "主持講完後暗場"}, {"n": 81, "p": "⑤ 朱嘉萱《Remember ME》", "s": "前段：Young and Beautiful", "go": "表演者就位", "a": "", "l": "全暗", "c": "", "t": "", "note": "【待確認】此段無燈光指示；念白用轉場時給的 mic"}, {"n": 83, "p": "⑤ 朱嘉萱《Remember ME》", "s": "開場", "go": "0:00（表演者就位後播放）", "a": "中央", "l": "佛氏聚光燈；漸亮聚焦舞者，配合音樂作光束變化", "c": "淡紅、白", "t": "漸變", "note": ""}, {"n": 84, "p": "⑤ 朱嘉萱《Remember ME》", "s": "間奏", "go": "0:23", "a": "全暗", "l": "全暗", "c": "", "t": "瞬切", "note": "燈全關，與歌曲一起突然停頓"}, {"n": 85, "p": "⑤ 朱嘉萱《Remember ME》", "s": "Verse 1", "go": "0:33", "a": "全台", "l": "LECO＋FDL", "c": "淡藍、綠、白", "t": "瞬切", "note": "柔和光束配合音樂節點、鼓點變化；冷色系為主"}, {"n": 86, "p": "⑤ 朱嘉萱《Remember ME》", "s": "副歌前", "go": "1:09", "a": "全台", "l": "正面光＋包廂燈＋FDL（全亮）", "c": "白", "t": "瞬切", "note": "停止閃爍，燈光與歌曲一起停頓"}, {"n": 87, "p": "⑤ 朱嘉萱《Remember ME》", "s": "副歌 1", "go": "1:13", "a": "全台", "l": "LECO＋FDL＋閃燈", "c": "七彩", "t": "瞬切", "note": "劇烈光束變化，各種彩色，隨節拍閃爍"}, {"n": 88, "p": "⑤ 朱嘉萱《Remember ME》", "s": "間奏", "go": "1:33", "a": "中央", "l": "佛氏聚光燈", "c": "白、淡紅", "t": "瞬切", "note": "聚焦舞者，朦朧感"}, {"n": 89, "p": "⑤ 朱嘉萱《Remember ME》", "s": "Verse 2", "go": "1:43", "a": "全台", "l": "LECO＋FDL", "c": "淡藍、綠、白", "t": "瞬切", "note": "柔和光束變化，冷色系為主"}, {"n": 90, "p": "⑤ 朱嘉萱《Remember ME》", "s": "副歌 2～間奏", "go": "2:22", "a": "全台", "l": "LECO＋FDL＋閃燈", "c": "七彩", "t": "瞬切", "note": "劇烈光束變化，隨節拍閃爍"}, {"n": 91, "p": "⑤ 朱嘉萱《Remember ME》", "s": "bridge", "go": "3:03", "a": "中央", "l": "佛氏聚光燈", "c": "白、淡紅", "t": "瞬切", "note": "聚焦舞者，朦朧感"}, {"n": 92, "p": "⑤ 朱嘉萱《Remember ME》", "s": "副歌 3", "go": "3:23", "a": "全台", "l": "LECO＋FDL＋閃燈", "c": "七彩", "t": "瞬切", "note": "劇烈光束變化，隨節拍閃爍"}, {"n": 93, "p": "⑤ 朱嘉萱《Remember ME》", "s": "收尾", "go": "3:33", "a": "中央", "l": "佛氏聚光燈", "c": "淡紅", "t": "漸變", "note": "燈光慢慢變弱後停住，先不要暗燈"}, {"n": 94, "p": "⑤ 朱嘉萱《Remember ME》", "s": "謝幕後", "go": "3:45（Pose 約 2 秒後謝幕）", "a": "全暗", "l": "全暗", "c": "", "t": "瞬切", "note": "謝幕定格後才暗燈"}, {"n": 95, "p": "轉場", "s": "主持串場＋介紹：⑥", "go": "19:32 ⑤ 謝幕後", "a": "前中", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（主持位）", "c": "", "t": "漸變", "note": "主持講完後暗場；電子琴彩排完已留台上"}, {"n": 96, "p": "⑥ Peanut Jam《一點一滴》", "s": "開場前", "go": "表演者就位", "a": "全暗", "l": "全暗", "c": "", "t": "瞬切", "note": "賢嘉上台"}, {"n": 97, "p": "⑥ Peanut Jam《一點一滴》", "s": "前奏", "go": "伴奏開始", "a": "中央（低亮度）", "l": "全彩聚光燈", "c": "暖白／黃", "t": "漸變", "note": "漸亮；加煙霧"}, {"n": 98, "p": "⑥ Peanut Jam《一點一滴》", "s": "主歌", "go": "第一段歌詞開始", "a": "中央", "l": "全彩聚光燈", "c": "暖白＋黃", "t": "漸變", "note": ""}, {"n": 99, "p": "⑥ Peanut Jam《一點一滴》", "s": "副歌", "go": "第一段副歌首句", "a": "中央及周圍", "l": "LECO＋FDL", "c": "暖白增強", "t": "漸變", "note": "漸亮"}, {"n": 100, "p": "⑥ Peanut Jam《一點一滴》", "s": "最後副歌", "go": "最後一次副歌首句", "a": "中央及周圍", "l": "LECO＋FDL", "c": "", "t": "漸變", "note": "再漸亮【待確認：顏色】"}, {"n": 101, "p": "⑥ Peanut Jam《一點一滴》", "s": "結束", "go": "最後一句唱完、尾奏結束", "a": "全台", "l": "全暗", "c": "", "t": "漸變", "note": "漸暗"}, {"n": 103, "p": "轉場", "s": "主持串場＋介紹：⑦", "go": "19:42 ⑥ 謝幕後", "a": "前中", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（主持位）", "c": "", "t": "漸變", "note": "換場最多，大家先站好標記"}, {"n": 106, "p": "⑦ 被告五人《三份證詞》", "s": "開場", "go": "樂手上台就位", "a": "全台", "l": "全暗，只留全彩低亮度藍光", "c": "低亮度藍", "t": "漸變", "note": "摸黑就位、接線、試音；剩 4 分鐘時友偉舉牌"}, {"n": 107, "p": "⑦ 被告五人《三份證詞》", "s": "梁山伯與茱麗葉", "go": "前奏第一個音", "a": "全台", "l": "LECO＋全彩＋正面光低亮度", "c": "紫", "t": "漸變", "note": ""}, {"n": 108, "p": "⑦ 被告五人《三份證詞》", "s": "梁山伯與茱麗葉 升 key", "go": "升 key 前一句（歌詞：未來【第二次】）", "a": "全台", "l": "加開 FDL，整台亮一階", "c": "紫（混暖白）", "t": "瞬切", "note": ""}, {"n": 109, "p": "⑦ 被告五人《三份證詞》", "s": "唱名", "go": "第一首最後一個音結束、主唱開口講話", "a": "全台", "l": "正面光＋包廂＋FDL；唸到誰就加亮那一區 LECO", "c": "暖白", "t": "漸變", "note": ""}, {"n": 110, "p": "⑦ 被告五人《三份證詞》", "s": "如果可以 前奏＋主歌", "go": "主唱說完歌名、前奏第一個音", "a": "前中", "l": "全彩＋正面光低亮度", "c": "藍", "t": "漸變", "note": ""}, {"n": 111, "p": "⑦ 被告五人《三份證詞》", "s": "如果可以 第二段主歌", "go": "第二段主歌第一句（歌詞：大樹下的你）", "a": "全台", "l": "加開 LECO，樂手也亮起", "c": "藍", "t": "漸變", "note": ""}, {"n": 112, "p": "⑦ 被告五人《三份證詞》", "s": "如果可以 interlude", "go": "副歌唱完、間奏開始", "a": "全台", "l": "LECO＋FDL", "c": "暖白", "t": "漸變", "note": "藍轉暖白"}, {"n": 113, "p": "⑦ 被告五人《三份證詞》", "s": "如果可以 第 3 次副歌（安靜）", "go": "間奏結束、主唱再開口", "a": "前中", "l": "LECO 收掉，只留全彩＋正面光低亮度", "c": "藍", "t": "漸變", "note": ""}, {"n": 114, "p": "⑦ 被告五人《三份證詞》", "s": "如果可以 第 3 次副歌（炸回來）", "go": "鼓重新進來那一拍（歌詞：只想擁抱）", "a": "全台", "l": "LECO 全開", "c": "暖白", "t": "瞬切", "note": ""}, {"n": 115, "p": "⑦ 被告五人《三份證詞》", "s": "如果可以 尾聲", "go": "「你是我 賭上世界的決定」", "a": "前中", "l": "LECO 隨音樂慢慢收", "c": "藍", "t": "漸變", "note": "最後一個音結束後降到低亮度藍"}, {"n": 116, "p": "⑦ 被告五人《三份證詞》", "s": "如果我們不曾相遇", "go": "前奏第一個音", "a": "全台", "l": "LECO＋全彩＋正面光低亮度", "c": "橙", "t": "瞬切", "note": ""}, {"n": 117, "p": "⑦ 被告五人《三份證詞》", "s": "如果我們不曾相遇 副歌～bridge", "go": "第一次副歌「那一天 那一刻」", "a": "全台", "l": "LECO＋FDL＋閃燈", "c": "橙", "t": "瞬切", "note": "副歌與 bridge 重拍閃燈；第二段主歌停閃、燈不變"}, {"n": 118, "p": "⑦ 被告五人《三份證詞》", "s": "如果我們不曾相遇 安靜的副歌", "go": "bridge 結束、音樂變安靜", "a": "全台", "l": "LECO 壓暗一點", "c": "橙", "t": "漸變", "note": "停閃"}, {"n": 119, "p": "⑦ 被告五人《三份證詞》", "s": "如果我們不曾相遇 炸回來的副歌", "go": "鼓重新進來那一拍", "a": "全台", "l": "加開 FDL 全亮", "c": "橙", "t": "瞬切", "note": "重拍閃燈"}, {"n": 120, "p": "⑦ 被告五人《三份證詞》", "s": "如果我們不曾相遇 最後兩句", "go": "倒數第二句（歌詞：如果我們不曾相遇見 不存在這首歌曲）", "a": "前中", "l": "LECO 與 FDL 慢慢收，只留全彩＋正面光低亮度", "c": "橙", "t": "漸變", "note": "停閃"}, {"n": 121, "p": "⑦ 被告五人《三份證詞》", "s": "結束", "go": "最後一個音結束", "a": "全台", "l": "全暗", "c": "", "t": "漸變", "note": "淡出到全暗【待確認：謝幕是否要亮燈】"}, {"n": 125, "p": "閉幕", "s": "主持人致謝", "go": "20:03 ⑦ 撤台時", "a": "前中", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（主持位）", "c": "", "t": "漸變", "note": "幹部到舞台左側集合；曉可切完 PPT 跑舞台左側"}, {"n": 126, "p": "閉幕", "s": "幹部謝幕", "go": "20:04（音樂 3:07）召部從左邊進場", "a": "全台", "l": "正面光＋包廂燈＋FDL（全亮）＋佛氏聚光燈（中央 pose 位）", "c": "暖白", "t": "漸變", "note": "召部 3:07 → 文書 3:15 → 財政 3:25 → 總務 3:38 → 活動 3:48 → 美宣 3:56 → 公關 4:05；左邊進場揮手，走到中間擺 pose（可配合歌詞），再退到後排排成一排"}, {"n": 127, "p": "閉幕", "s": "喊口號＋鞠躬", "go": "4:13 音樂結束", "a": "全台", "l": "正面光＋包廂燈＋FDL（全亮）", "c": "暖白", "t": "瞬切", "note": "後排站位（依細流站位圖由左至右）：公關、活動、財政、召部、文書、總務、美宣；一起喊口號，幹部手牽手鞠躬，右邊出場"}, {"n": 128, "p": "閉幕", "s": "大合照＋閉幕", "go": "20:06 鞠躬後", "a": "全台＋觀眾席", "l": "正面光＋包廂燈＋FDL（全亮）＋場燈（觀眾燈）", "c": "", "t": "漸變", "note": "開觀眾燈拍大合照；主持閉幕：感謝贊助商、提醒 22 位得獎者到堂外領獎、掃回饋表單"}, {"n": 129, "p": "觀眾散場", "s": "", "go": "20:11 閉幕後", "a": "", "l": "場燈（日光燈）", "c": "", "t": "漸變", "note": "21:30 清空撤離"}];
+const ALL=["後左","後中","後右","中左","中中","中右","前左","前中","前右"];
+const COL=[["低亮度藍","#2a4fa8"],["天空藍","#8fd0ff"],["櫻花粉","#ffb7da"],["薄荷綠","#3ff2c8"],["Mint 綠","#3ff2c8"],["淡紅","#ff9aa8"],["淡藍","#a9d6ff"],["暖白","#ffe2a8"],["柔白","#fff3e0"],["白光","#ffffff"],["陽光黃","#ffcc33"],["紅","#ff3048"],["橙","#ff9a2e"],["黃","#ffd84a"],["綠","#3fcf62"],["藍","#3a6bff"],["紫","#a35cff"],["白","#ffffff"],["粉","#ffb7da"],["洋紅","#ff3ad2"],["青綠","#25d9c0"],["粉紅","#ff8fc8"],["深藍","#2a4fa8"],["淡紫","#cfa8ff"],["淡綠","#a8f0b8"],["淡黃","#fff0a0"],["淡橙","#ffc890"],["淡粉紅","#ffc6e2"],["淡洋紅","#ffa8ec"],["淡天空藍","#c4e8ff"],["淡青綠","#a8f5ea"]];
+const RAINBOW=["#ff3048","#ff9a2e","#ffd84a","#3fcf62","#3a6bff","#a35cff"];
+const PALETTE=["#ff3048","#ff9a2e","#ffcc33","#3fcf62","#3ff2c8","#8fd0ff","#3a6bff","#2a4fa8","#a35cff","#ffb7da","#ffe2a8","#ffffff"];
+function colors(c){let s=c||"",out=[];if(/七彩/.test(s))return RAINBOW.slice();
+ while(s.length){let hit=null,at=1e9;for(const [k,v] of COL){const i=s.indexOf(k);if(i>=0&&(i<at||(i===at&&k.length>hit[0].length))){at=i;hit=[k,v]}}if(!hit)break;out.push(hit[1]);s=s.slice(at+hit[0].length)}
+ return out}
+function areas(a,l){if(/全台|全舞台/.test(a))return ALL.slice();
+ const hit=ALL.filter(k=>a.includes(k));if(hit.length>=2)return hit;
+ if(/中央及周圍/.test(a))return ["後中","中左","中中","中右","前中"];
+ if(/中前區/.test(a))return ["中中","前中"];
+ if(/中央→兩側/.test(a))return ["中左","中中","中右"];
+ if(/前中/.test(a))return ["前中"];
+ if(/中央|中間/.test(a))return ["中中"];
+ return ALL.slice()}
+const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const isWhite=h=>{const [r,g,b]=hex2rgb(h);return Math.min(r,g,b)>200};
+
+/* ---------- 狀態 ---------- */
+const FX=[
+ {k:"house",n:"場燈（日光燈）",d:"觀眾席和整個空間的白光"},
+ {k:"front",n:"正面光（面燈）",d:"從觀眾席方向打臉，讓表演者看得清楚"},
+ {k:"box",n:"包廂燈",d:"兩側斜打，補側面和輪廓"},
+ {k:"fdl",n:"FDL",d:"上方大面積柔光，整台變亮"},
+ {k:"leco",n:"LECO",d:"上方硬邊白光，可選區位",zones:1},
+ {k:"rgb",n:"全彩聚光燈",d:"可換顏色，可選區位",zones:1,color:1},
+ {k:"fres",n:"佛氏聚光燈",d:"柔邊圓形光，打一個人或一個位置",pos:1},
+ {k:"strobe",n:"閃燈",d:"白光快速閃爍",rate:1},
+ {k:"haze",n:"煙霧機",d:"讓光束看得見"}
+];
+function defaultPeople(){return[[0,0],[2,0],[0,1],[1,1],[2,1],[1,2]].map(([c,r])=>({u:(c+.5)/3,v:(r+.5)/3}))}
+function blank(){return{people:defaultPeople(),house:{on:0,lv:100},front:{on:0,lv:100},box:{on:0,lv:100},fdl:{on:0,lv:100},
+ leco:{on:0,lv:100,z:ALL.slice()},rgb:{on:0,lv:100,z:ALL.slice(),cols:["#3a6bff"]},
+ fres:{on:0,lv:100,pos:"中中"},strobe:{on:0,lv:60},haze:{on:0,lv:40}}}
+let S=blank(),master=100,fadeOn=true,showPeople=true;
+
+/* cue 文字 → 燈具狀態 */
+function cueToState(q,prev){
+ const l=q.l||"",a=q.a||"",c=q.c||"",note=q.note||"";
+ const inc=/加開|全開|壓暗|慢慢收|收掉/.test(l)&&!/只留/.test(l)&&prev;
+ const s=inc?JSON.parse(JSON.stringify(prev)):blank();
+ s.strobe.on=0;s.haze.on=/煙霧/.test(note+l)?1:0;s.haze.lv=60;
+ const dark=/^全暗/.test(l)||a==="全暗";
+ const z=areas(a,l),cs=colors(c);
+ const low=/低亮度/.test(l+a+c);
+ if(dark){if(/全彩/.test(l)){s.rgb={on:1,lv:35,z:ALL.slice(),cols:cs.length?cs:["#2a4fa8"]}}return s}
+ const full=/燈全亮/.test(l);
+ if(/場燈/.test(l+a)){s.house.on=1;s.house.lv=/半亮/.test(l)?50:100}
+ if(/正面光|面燈/.test(l)||full||/全亮/.test(l)&&/正面/.test(l)){s.front.on=1;s.front.lv=/正面光低亮度/.test(l)?35:100}
+ if(/包廂/.test(l)||full){s.box.on=1;s.box.lv=100}
+ if(/FDL/.test(l)||full){s.fdl.on=1;s.fdl.lv=/FDL[^，；]*慢慢收/.test(l)?20:100}
+ if(/LECO/.test(l)||full){
+  s.leco.on=1;s.leco.z=/全開/.test(l)?ALL.slice():z;
+  s.leco.lv=/LECO 低亮度/.test(l)?35:/壓暗/.test(l)?55:/慢慢收/.test(l)?30:100;
+  if(/LECO[^，；]*收掉/.test(l)||/LECO 與 FDL 慢慢收/.test(l))s.leco.on=0}
+ if(/LECO 與 FDL 慢慢收/.test(l))s.fdl.on=0;
+ if(/全彩/.test(l)){s.rgb.on=1;s.rgb.lv=low?40:100;s.rgb.z=z;if(cs.length)s.rgb.cols=cs}
+ else if(cs.length&&cs.some(h=>!isWhite(h))){s.rgb.on=1;s.rgb.lv=80;s.rgb.z=z;s.rgb.cols=cs}
+ else if(inc&&cs.length){s.rgb.cols=cs}
+ const inZ=re=>{const m=l.match(re);return m?ALL.filter(k=>m[1].includes(k)):null};
+ const lz=inZ(/LECO[^（(]*[（(]([^）)]*)[）)]/);if(lz&&lz.length&&s.leco.on)s.leco.z=lz;
+ const rz=inZ(/全彩[^（(]*[（(]([^）)]*)[）)]/);if(rz&&rz.length&&s.rgb.on)s.rgb.z=rz;
+ if(/佛氏/.test(l)){s.fres.on=1;s.fres.lv=100;s.fres.pos=/主持位|致詞位/.test(l)?"前中":z.includes("中中")?"中中":"前中";const fz=inZ(/佛氏[^（(]*[（(]([^）)]*)[）)]/);if(fz&&fz.length)s.fres.pos=fz[0]}
+ if(/閃/.test(l+note)&&!/停閃|不閃|停止閃爍/.test(note+l))s.strobe.on=1;
+ return s}
+
+/* ---------- 畫面 ---------- */
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
+const alb=document.createElement("canvas"),lm=document.createElement("canvas");
+alb.width=lm.width=W;alb.height=lm.height=H;
+/* 怡仁堂：八角形台口、紅色主幕、上方紅色橫幕＋金穗、橫幕下一支燈桿、前緣弧形延伸台＋兩側弧形台階 */
+const BACK=452,FRONT=560,BL=300,BR=985,FL=172,FR=1110;
+const PIPE_Y=128,PIPE_L=330,PIPE_R=955;
+const APRON_Y=604; // 延伸台最前緣（中間）
+function zoneGeo(k){const i=ALL.indexOf(k),r=Math.floor(i/3),c=i%3,t=(r+.5)/3;
+ const y=BACK+t*(FRONT-BACK),L=BL+(FL-BL)*t,R=BR+(FR-BR)*t,w=(R-L)/3;
+ return{x:L+(c+.5)*w,y,rx:w*.5,ry:w*.16,h:112+t*46,t}}
+function floorXY(u,v){const t=v,y=BACK+t*(FRONT-BACK),L=BL+(FL-BL)*t,R=BR+(FR-BR)*t;return{x:L+u*(R-L),y,h:112+t*46}}
+function stagePath(g){g.beginPath();g.moveTo(BL,BACK);g.lineTo(BR,BACK);g.lineTo(FR,FRONT);
+ g.quadraticCurveTo(W/2,APRON_Y+44,FL,FRONT);g.closePath()}
+function procPath(g){g.beginPath();g.moveTo(150,190);g.lineTo(262,78);g.lineTo(1018,78);g.lineTo(1130,190);g.lineTo(1130,FRONT);g.lineTo(150,FRONT);g.closePath()}
+function drawAlbedo(){const g=alb.getContext("2d");g.clearRect(0,0,W,H);
+ // 牆和天花板
+ g.fillStyle="#8c8587";g.fillRect(0,0,W,H);g.fillStyle="#a7a1a2";g.fillRect(0,0,W,46);
+ // 台口白框
+ g.save();g.lineJoin="miter";g.strokeStyle="#d9d4cf";g.lineWidth=26;procPath(g);g.stroke();g.restore();
+ // 台口裡面：主幕
+ g.save();procPath(g);g.clip();
+ const cg=g.createLinearGradient(0,78,0,BACK);cg.addColorStop(0,"#7e1420");cg.addColorStop(1,"#9a1e2a");g.fillStyle=cg;g.fillRect(150,78,980,BACK-78);
+ g.strokeStyle="rgba(0,0,0,.28)";g.lineWidth=4;for(let x=158;x<1130;x+=22){g.beginPath();g.moveTo(x,110);g.lineTo(x,BACK);g.stroke()}
+ // 兩側邊幕（右邊有進出口）
+ const leg=(x0,x1)=>{g.fillStyle="#8a1622";g.fillRect(x0,100,x1-x0,FRONT-100);g.strokeStyle="rgba(0,0,0,.3)";g.lineWidth=3;for(let x=x0+6;x<x1;x+=14){g.beginPath();g.moveTo(x,100);g.lineTo(x,FRONT);g.stroke()}};
+ leg(150,262);leg(1030,1130);
+ g.fillStyle="#1b1517";g.fillRect(995,170,35,BACK-170);g.fillStyle="#cfc8c2";g.fillRect(972,150,22,BACK-150);
+ // 上方橫幕＋金穗
+ g.fillStyle="#8c1824";g.fillRect(150,78,980,40);g.fillStyle="#d79a3a";g.fillRect(150,116,980,5);
+ for(let x=170;x<1120;x+=120){g.fillStyle="#8c1824";g.beginPath();g.ellipse(x+60,121,60,9,0,0,Math.PI);g.fill()}
+ g.restore();
+ // 舞台地板（木頭）
+ stagePath(g);const fg=g.createLinearGradient(0,BACK,0,APRON_Y+40);fg.addColorStop(0,"#b99569");fg.addColorStop(1,"#d1b080");g.fillStyle=fg;g.fill();
+ g.strokeStyle="rgba(0,0,0,.08)";g.lineWidth=1;for(let i=1;i<3;i++){const t=i/3,y=BACK+t*(FRONT-BACK);g.beginPath();g.moveTo(BL+(FL-BL)*t,y);g.lineTo(BR+(FR-BR)*t,y);g.stroke();
+  g.beginPath();g.moveTo(BL+(BR-BL)*t,BACK);g.lineTo(FL+(FR-FL)*t,FRONT);g.stroke()}
+ // 延伸台前緣牆、兩側弧形台階
+ g.fillStyle="#7a6048";g.beginPath();g.moveTo(FL,FRONT);g.quadraticCurveTo(W/2,APRON_Y+44,FR,FRONT);g.lineTo(FR,FRONT+22);g.quadraticCurveTo(W/2,APRON_Y+66,FL,FRONT+22);g.fill();
+ for(let s=0;s<3;s++){g.fillStyle=s%2?"#b89a72":"#a8895f";
+  g.beginPath();g.ellipse(FL-10,FRONT+4+s*8,70+s*22,22+s*9,0,Math.PI*.5,Math.PI*1.5);g.lineTo(FL-10,FRONT+40);g.fill();
+  g.beginPath();g.ellipse(FR+10,FRONT+4+s*8,70+s*22,22+s*9,0,-Math.PI*.5,Math.PI*.5);g.fill()}
+ // 喇叭架
+ for(const x of [96,1184]){g.fillStyle="#2a2729";g.fillRect(x-20,330,40,60);g.strokeStyle="#2a2729";g.lineWidth=3;g.beginPath();g.moveTo(x,390);g.lineTo(x,520);g.moveTo(x,470);g.lineTo(x-28,535);g.moveTo(x,470);g.lineTo(x+28,535);g.stroke()}
+ // 表演者
+ if(showPeople){(S.people||defaultPeople()).map(p=>floorXY(p.u,p.v)).sort((a,b)=>a.y-b.y).forEach(z=>{const h=z.h,x=z.x,y=z.y;
+  g.fillStyle="rgba(0,0,0,.22)";g.beginPath();g.ellipse(x,y,h*.22,h*.05,0,0,7);g.fill();
+  g.fillStyle="#d8d0c8";g.beginPath();g.arc(x,y-h*.9,h*.085,0,7);g.fill();
+  g.beginPath();g.roundRect(x-h*.12,y-h*.79,h*.24,h*.42,h*.07);g.fill();
+  g.fillRect(x-h*.1,y-h*.42,h*.08,h*.42);g.fillRect(x+h*.02,y-h*.42,h*.08,h*.42)})}
+ // 觀眾席（紅椅）
+ g.fillStyle="#3a3335";g.fillRect(0,APRON_Y+40,W,H);
+ for(let r=0;r<3;r++)for(let x=20+(r%2)*30;x<W;x+=62){const y=672+r*24;g.fillStyle="#8e2230";g.beginPath();g.roundRect(x,y-22,50,30,6);g.fill();g.fillStyle="#6b1823";g.fillRect(x,y+4,50,12)}
+}
+/* 涵蓋範圍：燈都掛在台口後面的燈桿上，越往兩側邊幕、越往延伸台前緣越暗 */
+const cov=document.createElement("canvas");cov.width=W;cov.height=H;
+(function(){const g=cov.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,H);
+ const lr=g.createLinearGradient(150,0,1130,0);lr.addColorStop(0,"#5a5a5a");lr.addColorStop(.16,"#fff");lr.addColorStop(.84,"#fff");lr.addColorStop(1,"#5a5a5a");
+ g.globalCompositeOperation="multiply";g.fillStyle=lr;g.fillRect(0,0,W,H);
+ const fb=g.createLinearGradient(0,FRONT-18,0,APRON_Y+44);fb.addColorStop(0,"#fff");fb.addColorStop(1,"#5e5e5e");
+ g.fillStyle=fb;g.fillRect(0,FRONT-18,W,H-FRONT+18)})();
+const DEAD=[{t:"延伸台前緣",x:W/2,y:APRON_Y+8},{t:"左側邊幕旁",x:225,y:FRONT-24},{t:"右側出入口旁",x:1050,y:FRONT-24}];
+let showDead=false;
+let R=null,Rfrom=null,Rto=null,t0=0,dur=0;
+function toRender(s){const m=master/100,v=f=>s[f].on?s[f].lv/100*m:0;
+ const o={house:v("house"),front:v("front"),box:v("box"),fdl:v("fdl"),fres:v("fres"),haze:s.haze.on?s.haze.lv/100:0,strobe:s.strobe.on?s.strobe.lv:0,leco:[],rgb:[],col:[]};
+ const fz=zoneGeo(s.fres.pos);o.fx=fz.x;o.fy=fz.y;o.fh=fz.h;
+ let ci=0;ALL.forEach(k=>{o.leco.push(s.leco.on&&s.leco.z.includes(k)?s.leco.lv/100*m:0);
+  const on=s.rgb.on&&s.rgb.z.includes(k);o.rgb.push(on?s.rgb.lv/100*m:0);
+  const h=s.rgb.cols[on?(ci++)%s.rgb.cols.length:0]||"#ffffff";o.col.push(hex2rgb(h))});
+ return o}
+function lerpR(a,b,u){const L=(x,y)=>x+(y-x)*u,o={};for(const k in b){const A=a[k],B=b[k];
+ if(Array.isArray(B))o[k]=B.map((v,i)=>Array.isArray(v)?v.map((w,j)=>L(A[i][j],w)):L(A[i],v));
+ else o[k]=k==="strobe"?B:L(A,B)}return o}
+function apply(s,sec){const tgt=toRender(s);if(!R){R=tgt;draw();return}
+ Rfrom=R;Rto=tgt;dur=Math.max(sec,.001);t0=performance.now();loop()}
+let raf=0;function loop(){cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
+function tick(now){let busy=false;
+ if(Rto){const u=Math.min(1,(now-t0)/1000/dur);R=lerpR(Rfrom,Rto,u*u*(3-2*u));if(u<1)busy=true;else Rto=null}
+ draw(now);if(busy||R.strobe)raf=requestAnimationFrame(tick)}
+const rgba=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+function pool(g,x,y,rx,ry,c,a,hard){const gr=g.createRadialGradient(x,y,0,x,y,rx);
+ gr.addColorStop(0,rgba(c,a));gr.addColorStop(hard?.82:.45,rgba(c,a*(hard?.95:.6)));gr.addColorStop(1,rgba(c,0));
+ g.save();g.translate(x,y);g.scale(1,ry/rx);g.translate(-x,-y);g.fillStyle=gr;g.beginPath();g.arc(x,y,rx,0,7);g.fill();g.restore()}
+function column(g,z,c,a){pool(g,z.x,z.y-z.h*.5,z.h*.75,z.rx*.95,c,a,false)}
+const pipeX=x=>PIPE_L+(x-FL)/(FR-FL)*(PIPE_R-PIPE_L);
+function draw(now=performance.now()){if(!R)return;const g=lm.getContext("2d");
+ g.globalCompositeOperation="source-over";g.fillStyle="#121014";g.fillRect(0,0,W,H);g.globalCompositeOperation="lighter";
+ const WARM=[255,232,196],COOL=[236,242,255],WH=[255,250,240];
+ const STAGE=()=>{g.beginPath();g.rect(150,110,980,BACK-110);stagePath(g)};
+ if(R.front>0){g.fillStyle=rgba(WARM,.55*R.front);stagePath(g);g.fill();
+  if(showPeople)(S.people||[]).forEach(p=>{const z=floorXY(p.u,p.v);column(g,{x:z.x,y:z.y,h:z.h,rx:z.h*.3},WARM,.35*R.front)});
+  const gr=g.createLinearGradient(0,240,0,BACK);gr.addColorStop(0,rgba(WARM,0));gr.addColorStop(1,rgba(WARM,.3*R.front));g.fillStyle=gr;g.fillRect(262,240,768,BACK-240)}
+ if(R.box>0){for(const sx of [150,1130]){const gr=g.createRadialGradient(sx,360,0,sx,360,620);gr.addColorStop(0,rgba(WH,.4*R.box));gr.addColorStop(1,rgba(WH,0));g.fillStyle=gr;g.fillRect(0,100,W,APRON_Y+50-100)}}
+ if(R.fdl>0){g.fillStyle=rgba(WH,.4*R.fdl);STAGE();g.fill()}
+ ALL.forEach((k,i)=>{const z=zoneGeo(k);
+  if(R.leco[i]>0){pool(g,z.x,z.y,z.rx*1.15,z.ry*1.15,COOL,.7*R.leco[i],true);column(g,z,COOL,.55*R.leco[i])}
+  if(R.rgb[i]>0){const c=R.col[i];pool(g,z.x,z.y,z.rx*1.35,z.ry*1.35,c,1.1*R.rgb[i],false);column(g,z,c,.7*R.rgb[i]);
+   pool(g,z.x,BACK-70-z.t*30,z.rx*1.15,z.rx*.85,c,.55*R.rgb[i]*(1-z.t*.4),false)}});
+ if(R.fres>0){pool(g,R.fx,R.fy,R.fh*.75,R.fh*.24,WARM,1.1*R.fres,false);column(g,{x:R.fx,y:R.fy,h:R.fh,rx:R.fh*.35},WARM,.9*R.fres)}
+ if(R.strobe){const hz=2+R.strobe/100*10;if(((now/1000*hz)%1)<.22){g.fillStyle=rgba(WH,.95);STAGE();g.fill()}}
+ // 死角：舞台燈都掛在同一支燈桿，兩側和延伸台前緣打不太到
+ g.globalCompositeOperation="multiply";g.drawImage(cov,0,0);
+ g.globalCompositeOperation="lighter";
+ if(R.house>0){g.fillStyle=rgba(WARM,.62*R.house);g.fillRect(0,0,W,H)}
+ // 合成
+ ctx.globalCompositeOperation="source-over";ctx.drawImage(alb,0,0);
+ ctx.globalCompositeOperation="multiply";ctx.drawImage(lm,0,0);
+ // 光束（煙霧）
+ ctx.globalCompositeOperation="lighter";const hz=.12+R.haze*.88;
+ const beam=(x,y,rx,c,a)=>{const top=pipeX(x);const gr=ctx.createLinearGradient(0,PIPE_Y,0,y);gr.addColorStop(0,rgba(c,a*hz*.9));gr.addColorStop(1,rgba(c,a*hz*.25));
+  ctx.fillStyle=gr;ctx.beginPath();ctx.moveTo(top-8,PIPE_Y+6);ctx.lineTo(top+8,PIPE_Y+6);ctx.lineTo(x+rx,y);ctx.lineTo(x-rx,y);ctx.fill()};
+ ALL.forEach((k,i)=>{const z=zoneGeo(k);if(R.leco[i]>0)beam(z.x,z.y,z.rx*.8,COOL,.16*R.leco[i]);if(R.rgb[i]>0)beam(z.x,z.y,z.rx*1.05,R.col[i],.3*R.rgb[i])});
+ if(R.fres>0)beam(R.fx,R.fy,R.fh*.5,WARM,.22*R.fres);
+ ALL.forEach((k,i)=>{if(R.rgb[i]>0){const z=zoneGeo(k);pool(ctx,z.x,z.y,z.rx*1.3,z.ry*1.3,R.col[i],.26*R.rgb[i],false);pool(ctx,z.x,BACK-80-z.t*30,z.rx*1.05,z.rx*.75,R.col[i],.15*R.rgb[i],false)}});
+ if(R.haze>0){ctx.fillStyle=`rgba(200,200,210,${.05*R.haze})`;ctx.fillRect(262,120,768,BACK-120)}
+ // 燈桿和燈具
+ ctx.globalCompositeOperation="source-over";ctx.fillStyle="#1a1719";ctx.fillRect(PIPE_L-30,PIPE_Y-3,PIPE_R-PIPE_L+60,5);
+ const lit=(x)=>{let a=0;ALL.forEach((k,i)=>{const z=zoneGeo(k);if(Math.abs(pipeX(z.x)-x)<60)a=Math.max(a,R.leco[i],R.rgb[i])});return Math.max(a,R.front*.8,R.fdl*.8,R.fres*.5)};
+ for(let i=0;i<11;i++){const x=PIPE_L+i*(PIPE_R-PIPE_L)/10,a=lit(x);ctx.fillStyle="#222023";ctx.beginPath();ctx.roundRect(x-11,PIPE_Y+2,22,16,4);ctx.fill();
+  if(a>0){ctx.fillStyle=`rgba(255,248,230,${Math.min(1,.25+a)})`;ctx.beginPath();ctx.arc(x,PIPE_Y+14,6,0,7);ctx.fill()}}
+ if(showDead){ctx.save();ctx.setLineDash([6,5]);ctx.strokeStyle="rgba(255,210,120,.9)";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(FL+20,FRONT+4);ctx.quadraticCurveTo(W/2,APRON_Y+46,FR-20,FRONT+4);ctx.quadraticCurveTo(W/2,APRON_Y+6,FL+20,FRONT+4);ctx.stroke();
+  ctx.strokeRect(160,300,105,FRONT-310);ctx.strokeRect(1020,300,105,FRONT-310);ctx.setLineDash([]);
+  ctx.font="600 15px sans-serif";ctx.textAlign="center";DEAD.forEach(d=>{const w=ctx.measureText(d.t).width+14;ctx.fillStyle="rgba(0,0,0,.65)";ctx.fillRect(d.x-w/2,d.y-12,w,22);ctx.fillStyle="#ffd27a";ctx.fillText(d.t,d.x,d.y+4)});ctx.restore()}
+}
+
+
+
+/* ---------- 共用 ---------- */
+const $=id=>document.getElementById(id);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const COLNAME={"#ff3048":"紅","#ff9a2e":"橙","#ffcc33":"陽光黃","#3fcf62":"綠","#3ff2c8":"薄荷綠","#8fd0ff":"天空藍","#3a6bff":"藍","#2a4fa8":"深藍","#a35cff":"紫","#ffb7da":"粉","#ffe2a8":"暖白","#ffffff":"白","#ff9aa8":"淡紅","#a9d6ff":"淡藍","#fff3e0":"柔白","#ffd84a":"黃"};
+const fmt=s=>{if(s==null||isNaN(s))return"";s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const parseT=v=>{v=(v||"").trim().replace("：",":").replace(".",":");if(!v)return null;const m=v.match(/^(\d+):(\d{1,2})$/);if(m)return +m[1]*60+ +m[2];const n=parseFloat(v);return isNaN(n)?null:n};
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove("show"),1800)}
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+let activeCol=0;
+function hex2hsl(h){let [r,g,b]=hex2rgb(h).map(v=>v/255);const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let H=0;
+ if(d){H=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;H*=60;if(H<0)H+=360}const L=(mx+mn)/2,S=d?d/(1-Math.abs(2*L-1)):0;
+ // 濃淡：100 = 最鮮豔，0 = 白
+ return[H,Math.round(L>=.5?Math.min(1,S)*100:100),L*100]}
+function hsl2hex(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));
+ return"#"+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,"0")).join("")}
+function colName(h){if(COLNAME[h])return COLNAME[h];const [H,S]=hex2hsl(h);if(S<12)return"白";
+ const n=H<12||H>=345?"紅":H<38?"橙":H<65?"黃":H<150?"綠":H<185?"青綠":H<215?"天空藍":H<250?"藍":H<285?"紫":H<320?"洋紅":"粉紅";
+ return(S<45?"淡":"")+n}
+/* ---------- cue 表 ---------- */
+let show={title:"",cues:[]},idx=-1,dirty=false;
+function save(){store.set("yrt-light-show",JSON.stringify(show));renderText()}
+function load(){const t=store.get("yrt-light-show");if(t){try{const o=JSON.parse(t);if(o&&Array.isArray(o.cues))show=o}catch(e){}}}
+
+/* 狀態 → 給燈控看的文字 */
+function zoneText(z){if(z.length===9)return"全台";return z.join("、")}
+function describe(s){const parts=[],lvl=o=>o.lv<50?"低亮度":"";
+ if(s.house.on)parts.push("場燈"+(s.house.lv<70?"（半亮）":""));
+ if(s.front.on)parts.push("正面光"+lvl(s.front));
+ if(s.box.on)parts.push("包廂燈"+lvl(s.box));
+ if(s.fdl.on)parts.push("FDL"+lvl(s.fdl));
+ if(s.leco.on)parts.push("LECO"+lvl(s.leco)+(s.leco.z.length<9?"（"+zoneText(s.leco.z)+"）":""));
+ if(s.rgb.on)parts.push("全彩聚光燈"+lvl(s.rgb)+(s.rgb.z.length<9?"（"+zoneText(s.rgb.z)+"）":""));
+ if(s.fres.on)parts.push("佛氏聚光燈（"+s.fres.pos+"）");
+ if(s.strobe.on)parts.push("閃燈");
+ if(s.haze.on)parts.push("煙霧");
+ const zs=new Set();if(s.leco.on)s.leco.z.forEach(k=>zs.add(k));if(s.rgb.on)s.rgb.z.forEach(k=>zs.add(k));if(s.fres.on)zs.add(s.fres.pos);
+ const wash=s.front.on||s.fdl.on||s.box.on;
+ const area=!parts.length?"全暗":wash||zs.size===9?"全台":ALL.filter(k=>zs.has(k)).join("、");
+ const col=s.rgb.on?s.rgb.cols.map(colName).join("＋"):(parts.length?"白光":"");
+ return{area,fx:parts.length?parts.join("＋"):"全暗",col}}
+function renderText(){const head=["Cue","段落","時間","GO 時機","照明區位","燈具","顏色","轉換","備註"];
+ const rows=show.cues.map((c,i)=>{const d=describe(c.s);return[i+1,c.name,fmt(c.time),c.go,d.area,d.fx,d.col,c.t,c.note].map(x=>(x??"").toString().replace(/\t|\n/g," "))});
+ $("txt").value=(show.title?show.title+"\n":"")+[head,...rows].map(r=>r.join("\t")).join("\n")}
+
+/* ---------- 燈具面板 ---------- */
+function buildUI(){const box=$("fxs");box.innerHTML="";
+ FX.forEach(f=>{const s=S[f.k],row=document.createElement("div");row.className="fx";
+  row.innerHTML=`<input type="checkbox" id="c_${f.k}" ${s.on?"checked":""}><label for="c_${f.k}">${f.n}<small>${f.d}</small></label><input type="range" min="0" max="100" value="${s.lv}" id="r_${f.k}" aria-label="${f.n}${f.k==="strobe"?"速度":f.k==="haze"?"濃度":"亮度"}"><span class="v" id="v_${f.k}">${s.lv}</span>`;
+  box.appendChild(row);
+  row.querySelector("input[type=checkbox]").onchange=e=>{s.on=e.target.checked?1:0;changed()};
+  row.querySelector("input[type=range]").oninput=e=>{s.lv=+e.target.value;$("v_"+f.k).textContent=s.lv;if(!s.on){s.on=1;$("c_"+f.k).checked=true}changed(.12)};
+  if(f.zones||f.pos||f.color){const sub=document.createElement("div");sub.className="sub";row.appendChild(sub);
+   const zs=document.createElement("div");zs.className="zones";
+   ALL.forEach(k=>{const b=document.createElement("button");b.textContent=k;if(f.pos?s.pos===k:s.z.includes(k))b.className="on";
+    b.onclick=()=>{if(f.pos)s.pos=k;else{const i=s.z.indexOf(k);i>=0?s.z.splice(i,1):s.z.push(k);s.z.sort((a,b)=>ALL.indexOf(a)-ALL.indexOf(b))}
+     if(!s.on)s.on=1;buildUI();changed()};zs.appendChild(b)});sub.appendChild(zs);
+   if(f.color){const wrap=document.createElement("div");wrap.className="colbox";
+    if(activeCol>=s.cols.length)activeCol=s.cols.length-1;
+    const chips=document.createElement("div");chips.className="row";
+    s.cols.forEach((h,i)=>{const b=document.createElement("button");b.className="chip"+(i===activeCol?" act":"");b.innerHTML=`<i style="background:${h}"></i>${esc(colName(h))}`;b.title="點選後用下面的光譜調這個顏色";
+     b.onclick=()=>{activeCol=i;buildUI()};chips.appendChild(b)});
+    const add=document.createElement("button");add.textContent="＋ 加一色";add.className="small";add.onclick=()=>{s.cols.push(s.cols[activeCol]||"#3a6bff");activeCol=s.cols.length-1;if(!s.on)s.on=1;buildUI();changed()};chips.appendChild(add);
+    if(s.cols.length>1){const rm=document.createElement("button");rm.textContent="移除這色";rm.className="small del";rm.onclick=()=>{s.cols.splice(activeCol,1);activeCol=Math.max(0,activeCol-1);buildUI();changed()};chips.appendChild(rm)}
+    wrap.appendChild(chips);
+    const [hh,ss,ll]=hex2hsl(s.cols[activeCol]);
+    const spec=document.createElement("div");spec.className="spec";
+    spec.innerHTML=`<label>光譜<input type="range" min="0" max="359" value="${Math.round(hh)}" class="hue" aria-label="色相光譜"></label><label>濃淡<input type="range" min="0" max="100" value="${Math.round(ss)}" class="sat" aria-label="顏色濃淡" style="--c:hsl(${hh},100%,50%)"></label>`;
+    const hue=spec.querySelector(".hue"),sat=spec.querySelector(".sat");
+    const upd=()=>{const h=+hue.value,sv=+sat.value,hex=hsl2hex(h,sv,100-sv/2);s.cols[activeCol]=hex;sat.style.setProperty("--c",`hsl(${h},100%,50%)`);
+     const chip=chips.querySelectorAll(".chip")[activeCol];if(chip)chip.innerHTML=`<i style="background:${hex}"></i>${esc(colName(hex))}`;if(!s.on){s.on=1;$("c_rgb").checked=true}changed(.08)};
+    hue.oninput=upd;sat.oninput=upd;wrap.appendChild(spec);
+    const pal=document.createElement("div");pal.className="row";pal.innerHTML=`<span class="mini">常用：</span>`;
+    PALETTE.forEach(h=>{const b=document.createElement("button");b.className="sw";b.style.background=h;b.title=COLNAME[h];
+     b.onclick=()=>{s.cols[activeCol]=h;if(!s.on)s.on=1;buildUI();changed()};pal.appendChild(b)});
+    wrap.appendChild(pal);sub.appendChild(wrap)}
+  }})}
+function changed(sec=.25){if(idx>=0){dirty=true;renderEditor()}$("hud").innerHTML=idx>=0?`<b>Cue ${idx+1}</b>（已修改，尚未存）`:"調燈中";apply(S,sec)}
+const PRESET={dark:()=>blank(),
+ full:()=>{const s=blank();["front","box","fdl","leco"].forEach(k=>s[k].on=1);return s},
+ host:()=>{const s=blank();["front","box","fdl"].forEach(k=>s[k].on=1);s.fres.on=1;s.fres.pos="前中";return s},
+ photo:()=>{const s=blank();["house","front","box","fdl"].forEach(k=>s[k].on=1);return s},
+ mood:()=>{const s=blank();s.rgb={on:1,lv:35,z:ALL.slice(),cols:["#2a4fa8"]};return s}};
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const pp=S.people;S=PRESET[b.dataset.p]();if(pp)S.people=pp;buildUI();changed(.8)});
+
+/* ---------- cue 編輯 ---------- */
+function renderList(){const el=$("clist");setTimeout(()=>typeof drawWave==="function"&&drawWave(),0);
+ if(!show.cues.length){el.innerHTML=`<div class="empty">還沒有 cue。<br>先到「調燈光」把燈調好，再按上面的「＋ 把現在的燈存成新 cue」。<br>或到「存檔／匯出」載入範例看看。</div>`;return}
+ el.innerHTML=show.cues.map((c,i)=>`<div class="cue${i===idx?" cur":""}" data-i="${i}"><span class="n">${i+1}</span><span>${esc(c.name||"（未命名）")}<div class="g">${esc(c.go||"")}</div></span><span class="tm">${fmt(c.time)}</span></div>`).join("");
+ el.querySelectorAll(".cue").forEach(d=>d.onclick=()=>select(+d.dataset.i,true));
+ const cur=el.querySelector(".cur");if(cur)cur.scrollIntoView({block:"nearest"})}
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+function renderEditor(){const e=$("editor");if(idx<0||!show.cues[idx]){e.innerHTML="";return}const c=show.cues[idx];
+ e.innerHTML=`<div class="form">
+  <label>Cue ${idx+1}</label><input class="inp" id="e_name" value="${esc(c.name||"")}" placeholder="段落，例如：副歌">
+  <label>時間</label><div class="row"><input class="inp" id="e_time" value="${fmt(c.time)}" placeholder="1:15" style="width:80px"><button id="e_now" title="填入音樂目前的時間">用目前時間</button></div>
+  <label>GO 時機</label><input class="inp" id="e_go" value="${esc(c.go||"")}" placeholder="例如：鼓重新進來那一拍">
+  <label>轉換</label><select id="e_t"><option${c.t==="瞬切"?" selected":""}>瞬切</option><option${c.t!=="瞬切"?" selected":""}>漸變</option></select>
+  <label>備註</label><input class="inp" id="e_note" value="${esc(c.note||"")}" placeholder="給燈控的提醒">
+ </div>
+ <div class="row" style="margin-top:8px">${dirty?`<button class="pri" id="e_upd">更新這個 cue 的燈光</button><span class="dirty">燈光已改，還沒存</span>`:`<span class="mini">改了燈光後，這裡會出現「更新」按鈕</span>`}<span style="flex:1"></span>
+  <button id="e_up" title="往上移">↑</button><button id="e_dn" title="往下移">↓</button><button class="del" id="e_del">刪除</button></div>`;
+ const bind=(id,k,f=v=>v)=>$(id).onchange=ev=>{c[k]=f(ev.target.value);if(k==="time")sortByTime();save();renderList()};
+ bind("e_name","name");bind("e_go","go");bind("e_t","t");bind("e_note","note");bind("e_time","time",parseT);
+ $("e_now").onclick=()=>{c.time=audio.src?audio.currentTime:null;if(c.time==null){toast("先選音樂檔才有時間");return}sortByTime();save();renderList();renderEditor()};
+ if(dirty)$("e_upd").onclick=()=>{c.s=clone(S);dirty=false;save();renderEditor();toast(`已更新 Cue ${idx+1}`)};
+ $("e_up").onclick=()=>move(-1);$("e_dn").onclick=()=>move(1);
+ $("e_del").onclick=()=>{if(!confirm(`刪除 Cue ${idx+1}「${c.name||""}」？`))return;show.cues.splice(idx,1);idx=Math.min(idx,show.cues.length-1);dirty=false;save();renderList();renderEditor();if(idx>=0)select(idx,false)}}
+function move(d){const j=idx+d;if(j<0||j>=show.cues.length)return;const a=show.cues;[a[idx],a[j]]=[a[j],a[idx]];idx=j;save();renderList();renderEditor()}
+function sortByTime(){const cur=show.cues[idx];
+ if(show.cues.every(c=>c.time!=null)){show.cues.sort((a,b)=>a.time-b.time);idx=show.cues.indexOf(cur)}}
+function select(i,fromClick){if(i<0||i>=show.cues.length)return;
+ if(dirty&&idx>=0&&i!==idx&&audio.paused&&!autoT&&show.cues[idx]&&confirm(`Cue ${idx+1} 的修改（燈光或站位）尚未儲存，是否先儲存？`)){show.cues[idx].s=clone(S);save()}idx=i;dirty=false;const c=show.cues[i];S=clone(c.s);if(!S.people)S.people=defaultPeople();drawAlbedo();buildUI();
+ $("hud").innerHTML=`<b>Cue ${i+1}</b>　${esc(c.name||"")}${c.go?"｜"+esc(c.go):""}`;
+ apply(S,c.t==="瞬切"?.06:1.2);renderList();renderEditor();
+ if(fromClick&&audio.src&&c.time!=null&&audio.paused){audio.currentTime=c.time;updTime()}}
+$("add").onclick=()=>{if(audio.src){markAt();return}const t=null;
+ const c={name:"",go:t!=null?fmt(t):"",time:t,t:"漸變",note:"",s:clone(S)};
+ let at=idx+1;if(t!=null&&show.cues.every(x=>x.time!=null)){at=show.cues.findIndex(x=>x.time>t);if(at<0)at=show.cues.length}
+ show.cues.splice(at,0,c);idx=at;dirty=false;save();renderList();renderEditor();toast(`已存成 Cue ${at+1}`);setTimeout(()=>$("e_name")&&$("e_name").focus(),50)};
+$("go").onclick=()=>select(idx+1);$("back").onclick=()=>select(Math.max(0,idx-1));
+document.addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+ if(e.code==="Space"||e.code==="ArrowRight"){e.preventDefault();select(idx+1)}if(e.code==="ArrowLeft")select(Math.max(0,idx-1))});
+
+/* ---------- 音樂與時間軸 ---------- */
+const audio=new Audio();let follow=true,peaks=null;
+const wave=$("wave"),wg=wave.getContext("2d");
+$("pickAudio").onclick=()=>$("audioFile").click();
+$("audioFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;audio.src=URL.createObjectURL(f);audio.load();
+ ["play","back5","fwd5","mark"].forEach(id=>$(id).disabled=false);$("pickAudio").textContent="🎵 "+(f.name.length>18?f.name.slice(0,17)+"…":f.name);
+ $("wavehint").textContent="讀取音波中…";peaks=null;drawWave();
+ try{const AC=window.AudioContext||window.webkitAudioContext,ac=new AC(),buf=await ac.decodeAudioData(await f.arrayBuffer());
+  const ch=buf.getChannelData(0),N=800,step=Math.floor(ch.length/N);peaks=[];
+  for(let i=0;i<N;i++){let m=0;for(let j=i*step;j<(i+1)*step;j+=16){const v=Math.abs(ch[j]);if(v>m)m=v}peaks.push(m)}
+  const mx=Math.max(...peaks)||1;peaks=peaks.map(v=>v/mx);ac.close&&ac.close();$("wavehint").textContent=""}
+ catch(err){$("wavehint").textContent="這個檔案畫不出音波，但一樣可以播放和存燈光"}
+ drawWave();toast("音檔已匯入")};
+$("play").onclick=()=>{audio.paused?audio.play():audio.pause()};
+$("back5").onclick=()=>{audio.currentTime=Math.max(0,audio.currentTime-5);updTime();syncCue()};
+$("fwd5").onclick=()=>{audio.currentTime=Math.min(audio.duration||0,audio.currentTime+5);updTime();syncCue()};
+audio.onplay=()=>{$("play").textContent="❚❚";poll()};audio.onpause=()=>{$("play").textContent="▶";updTime()};
+audio.onloadedmetadata=()=>{updTime();drawWave()};audio.onended=()=>{$("play").textContent="▶"};
+$("follow").onchange=e=>{follow=e.target.checked};
+function updTime(){$("time").textContent=fmt(audio.currentTime)+" / "+fmt(audio.duration||0);$("mark").textContent=`📍 在 ${fmt(audio.currentTime)} 存燈光（M）`;drawWave()}
+function syncCue(){if(!follow||!show.cues.length)return;let j=-1;show.cues.forEach((c,i)=>{if(c.time!=null&&c.time<=audio.currentTime+.05)j=i});
+ if(j>=0&&j!==idx)select(j,false)}
+function poll(){if(audio.paused)return;updTime();syncCue();requestAnimationFrame(poll)}
+const xOf=t=>t/(audio.duration||1)*wave.width,tOf=x=>Math.max(0,Math.min(audio.duration||0,x/wave.width*(audio.duration||0)));
+function drawWave(){const w=wave.width,h=wave.height;wg.clearRect(0,0,w,h);if(!audio.src)return;
+ const mid=h/2;
+ if(peaks){const bw=w/peaks.length,px=xOf(audio.currentTime);peaks.forEach((p,i)=>{const x=i*bw,a=Math.max(2,p*(h*.42));wg.fillStyle=x<px?"#c98a3c":"#5a5262";wg.fillRect(x,mid-a,Math.max(1,bw-1),a*2)})}
+ else{wg.fillStyle="#3a3440";wg.fillRect(0,mid-1,w,2)}
+ if(!audio.duration)return;
+ show.cues.forEach((c,i)=>{if(c.time==null)return;const x=xOf(c.time),cur=i===idx;
+  const col=c.s.rgb.on?c.s.rgb.cols[0]:"#ffd27a";
+  wg.fillStyle=cur?"#ffffff":"#ffb347";wg.fillRect(x-(cur?2:1.5),0,cur?4:3,h);
+  wg.fillStyle=col;wg.fillRect(x+2,h-14,18,12);
+  wg.font="bold 22px sans-serif";wg.fillStyle=cur?"#fff":"#ffb347";wg.fillText(String(i+1),x+5,22)});
+ const px=xOf(audio.currentTime);wg.fillStyle="#3fdc7a";wg.fillRect(px-1.5,0,3,h)}
+let drag=null;
+function wx(e){const r=wave.getBoundingClientRect();return(e.clientX-r.left)/r.width*wave.width}
+wave.onpointerdown=e=>{if(!audio.duration)return;const x=wx(e);let hit=-1,best=14;
+ show.cues.forEach((c,i)=>{if(c.time==null)return;const d=Math.abs(xOf(c.time)-x);if(d<best){best=d;hit=i}});
+ if(hit>=0){drag={i:hit,x0:x,moved:false};wave.setPointerCapture(e.pointerId)}else{audio.currentTime=tOf(x);updTime();syncCue()}};
+wave.onpointermove=e=>{if(!drag)return;const x=wx(e);if(Math.abs(x-drag.x0)>3)drag.moved=true;if(drag.moved){show.cues[drag.i].time=Math.round(tOf(x)*10)/10;drawWave()}};
+wave.onpointerup=e=>{if(!drag)return;const d=drag;drag=null;
+ if(d.moved){const c=show.cues[d.i];idx=d.i;sortByTime();save();renderList();renderEditor();toast(`Cue ${idx+1} 改到 ${fmt(c.time)}`)}
+ else{select(d.i,false);audio.currentTime=show.cues[d.i].time;updTime()}};
+function markAt(){if(!audio.src){toast("先匯入音檔");return}const t=Math.round(audio.currentTime*10)/10;
+ const j=show.cues.findIndex(c=>c.time!=null&&Math.abs(c.time-t)<.4);
+ if(j>=0){show.cues[j].s=clone(S);idx=j;dirty=false;save();renderList();renderEditor();toast(`已更新 ${fmt(t)} 的燈光（Cue ${j+1}）`);return}
+ const c={name:"",go:fmt(t),time:t,t:"漸變",note:"",s:clone(S)};
+ let at=show.cues.findIndex(x=>x.time!=null&&x.time>t);if(at<0)at=show.cues.length;
+ show.cues.splice(at,0,c);idx=at;dirty=false;save();renderList();renderEditor();toast(`已在 ${fmt(t)} 存成 Cue ${at+1}`)}
+$("mark").onclick=markAt;
+document.addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+ if(e.code==="KeyM"){e.preventDefault();markAt()}if(e.code==="KeyP"&&audio.src){e.preventDefault();$("play").click()}});
+
+/* ---------- 存檔／匯出 ---------- */
+$("title").oninput=e=>{show.title=e.target.value;save()};
+let DL=null;try{window.claude&&window.claude.use&&window.claude.use("downloads").then(d=>{DL=d}).catch(()=>{})}catch(e){}
+$("dl").onclick=async()=>{const json=JSON.stringify(show,null,1),name=(show.title||"燈光cue表").replace(/[\\/:*?"<>|]/g,"_")+".json";
+ if(DL){try{await DL.save({filename:name,data:json});toast("已下載");return}catch(e){}}
+ $("jsonBox").hidden=false;$("json").value=json;$("json").select();toast("這裡不能直接下載，請複製下面的內容存成檔案或傳給別人")};
+$("ul").onclick=()=>$("ulFile").click();
+$("ulFile").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);if(!o||!Array.isArray(o.cues))throw 0;
+ if(show.cues.length&&!confirm("讀取這個檔案會取代目前的 cue 表，確定嗎？"))return;show=o;afterLoad();toast(`已讀取 ${o.cues.length} 個 cue`)}catch(err){alert("這個檔案讀不出來，請確認是這個模擬器下載的 .json 檔")}});e.target.value=""};
+$("copy").onclick=()=>{const t=$("txt");t.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}
+ if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(()=>toast("已複製"),()=>toast(ok?"已複製":"請手動選取複製"));else toast(ok?"已複製":"請手動選取複製")};
+$("pasteBtn").onclick=()=>{$("jsonBox").hidden=false;$("json").value="";$("json").focus();toast("把別人傳給你的 cue 檔內容貼進下面，再按「讀取貼上的內容」")};
+$("jsonLoad").onclick=()=>{try{const o=JSON.parse($("json").value);if(!o||!Array.isArray(o.cues))throw 0;if(show.cues.length&&!confirm("會取代目前的 cue 表，確定嗎？"))return;show=o;afterLoad();toast(`已讀取 ${o.cues.length} 個 cue`)}catch(e){alert("讀不出來，請確認貼上的是完整的 cue 檔內容")}};
+$("jsonCopy").onclick=()=>{const t=$("json");t.select();try{document.execCommand("copy")}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(t.value).catch(()=>{});toast("已複製")};
+$("clear").onclick=()=>{if(!confirm("清空整個 cue 表？清空前可以先下載備份。"))return;show={title:"",cues:[]};afterLoad()};
+const progs=[];CUES.forEach(q=>{if(!progs.includes(q.p))progs.push(q.p)});
+$("example").innerHTML=progs.filter(p=>p!=="轉場"&&CUES.filter(q=>q.p===p).length>=4).map(p=>`<option>${p}</option>`).join("");
+$("loadEx").onclick=()=>{if(show.cues.length&&!confirm("載入範例會取代目前的 cue 表（可以先下載備份），確定嗎？"))return;
+ const p=$("example").value;let st=null;const cues=[];
+ CUES.filter(q=>q.p===p).forEach(q=>{st=cueToState(q,st);const m=(q.go||"").match(/^(\d+):(\d{2})/);
+  cues.push({name:q.s||q.p,go:q.go||"",time:m&&+m[1]<20?+m[1]*60+ +m[2]:null,t:q.t==="瞬切"?"瞬切":"漸變",note:q.note||"",s:clone(st)})});
+ show={title:"範例｜115 會慶 "+p,cues};afterLoad();toast(`已載入 ${cues.length} 個 cue`)};
+function afterLoad(){stopAuto();idx=-1;dirty=false;$("title").value=show.title||"";save();renderList();renderEditor();if(show.cues.length)select(0,false);else{S=PRESET.photo();buildUI();apply(S,.6)}}
+
+/* ---------- 分頁、說明 ---------- */
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("on",x===b));
+ ["cues","fx","io"].forEach(t=>$("tab-"+t).hidden=t!==b.dataset.tab);if(b.dataset.tab==="io")renderText()});
+$("helpBtn").onclick=()=>{$("help").hidden=false;$("help").scrollIntoView({behavior:"smooth"})};
+$("helpClose").onclick=()=>{$("help").hidden=true;window.scrollTo({top:0,behavior:"smooth"})};
+$("dead").onchange=e=>{showDead=e.target.checked;draw()};
+$("people").onchange=e=>{showPeople=e.target.checked;drawAlbedo();draw()};
+$("master").oninput=e=>{master=+e.target.value;$("masterV").textContent=master;apply(S,.1)};
+
+/* ---------- 開始 ---------- */
+document.querySelector(".wrap").before($("help"));$("help").style.margin="6px 18px 4px";
+drawAlbedo();load();$("title").value=show.title||"";
+S=PRESET.photo();buildUI();apply(S,0);renderList();renderText();
+if(!store.get("yrt-light-seen")){$("help").hidden=false;store.set("yrt-light-seen","1")}
+
+/* ---------- 站位（拖曳人物） ---------- */
+let pdrag=-1;
+function cvXY(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]}
+function hitPerson(x,y){let best=-1,by=-1;(S.people||[]).forEach((p,i)=>{const z=floorXY(p.u,p.v);if(Math.abs(x-z.x)<z.h*.18&&y<z.y+6&&y>z.y-z.h&&z.y>by){best=i;by=z.y}});return best}
+cv.addEventListener("pointerdown",e=>{if(!showPeople)return;const [x,y]=cvXY(e);pdrag=hitPerson(x,y);if(pdrag>=0){cv.setPointerCapture(e.pointerId);e.preventDefault()}});
+cv.addEventListener("pointermove",e=>{const [x,y]=cvXY(e);
+ if(pdrag<0){cv.style.cursor=showPeople&&hitPerson(x,y)>=0?"grab":"default";return}
+ const v=Math.max(-.05,Math.min(1.32,(y-BACK)/(FRONT-BACK))),L=BL+(FL-BL)*v,R2=BR+(FR-BR)*v,u=Math.max(-.06,Math.min(1.06,(x-L)/(R2-L)));
+ S.people[pdrag]={u,v};drawAlbedo();draw()});
+cv.addEventListener("pointerup",()=>{if(pdrag>=0){pdrag=-1;changed(.01)}});
+$("addP").onclick=()=>{S.people=S.people||[];if(S.people.length>=20){toast("最多 20 人");return}S.people.push({u:.5,v:.55});drawAlbedo();changed(.01)};
+$("rmP").onclick=()=>{if(S.people&&S.people.length){S.people.pop();drawAlbedo();changed(.01)}};
+
+/* ---------- 自動播放 ---------- */
+let autoT=null;
+function stopAuto(){if(autoT){clearTimeout(autoT);autoT=null}$("auto").textContent="▶ 自動播放全部 cue";if(!audio.paused&&$("auto").dataset.a)audio.pause();delete $("auto").dataset.a}
+$("auto").onclick=()=>{if($("auto").dataset.a){stopAuto();return}if(!show.cues.length){toast("cue 表是空的");return}
+ $("auto").dataset.a=1;$("auto").textContent="■ 停止自動播放";
+ if(audio.src){follow=true;$("follow").checked=true;const t0=show.cues[0].time;audio.currentTime=t0!=null?Math.max(0,t0-1):0;audio.play();select(0,false);return}
+ let i=0;const step=()=>{select(i,false);const c=show.cues[i],n=show.cues[i+1];if(!n){autoT=setTimeout(stopAuto,2500);return}
+  const d=c.time!=null&&n.time!=null?Math.max(.5,n.time-c.time):3;i++;autoT=setTimeout(step,d*1000)};step()};
+audio.addEventListener("ended",()=>{if($("auto").dataset.a)stopAuto()});
+
+/* ---------- 方式一：匯入燈光表 ---------- */
+const SAMPLE=["時間\t段落\tGO 時機\t照明區位\t燈具\t顏色\t轉換\t備註",
+"0:00\t開場\t音樂開始\t全台\t全彩聚光燈低亮度\t深藍\t漸變\t表演者暗中就位",
+"0:12\t第一段主歌\t第一句歌詞\t中中\t正面光＋LECO（中中）\t白光\t漸變\t聚焦中間",
+"0:45\t副歌\t副歌第一拍\t全台\t正面光＋包廂燈＋FDL＋全彩聚光燈＋閃燈\t粉＋天空藍\t瞬切\t重拍閃燈",
+"1:20\t橋段\t音樂變安靜\t前中\t佛氏聚光燈（前中）＋全彩聚光燈低亮度\t紫\t漸變\t",
+"1:45\t結尾\t最後一個音\t全台\t全暗\t\t漸變\t謝幕後暗燈"].join("\n");
+$("impSample").onclick=()=>{$("imp").value=SAMPLE};
+function splitRow(line){if(line.includes("\t"))return line.split("\t");if(line.includes("|"))return line.split("|").map(s=>s.trim());return line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(s=>s.replace(/^"|"$/g,"").trim())}
+$("impGo").onclick=()=>{const lines=$("imp").value.split(/\r?\n/).filter(l=>l.trim());if(!lines.length){toast("請先貼上燈光表");return}
+ let rows=lines.map(splitRow),head=rows[0];const KEY={time:/時間|秒/,name:/段落|名稱|曲目/,go:/GO|時機/i,a:/區位|位置/,l:/燈具|燈光/,c:/顏色|色/,t:/轉換|切換/,note:/備註|說明/};
+ let map={};const hasHead=head.some(c=>/燈具|顏色|區位|段落|時間/.test(c));
+ if(hasHead){head.forEach((c,i)=>{for(const k in KEY)if(map[k]==null&&KEY[k].test(c)&&!(k==="c"&&/燈具/.test(c))){map[k]=i;break}});rows=rows.slice(1)}
+ else map={time:0,name:1,go:2,a:3,l:4,c:5,t:6,note:7};
+ if(map.l==null){alert("找不到「燈具」欄位，請確認第一列為欄位名稱");return}
+ if(show.cues.length&&!confirm("匯入後將取代目前的 cue 表，是否繼續？"))return;
+ let st=null;const cues=[];
+ rows.forEach(r=>{const g=k=>map[k]!=null?(r[map[k]]||"").trim():"";const q={l:g("l"),a:g("a"),c:g("c"),t:g("t"),note:g("note")};
+  st=cueToState(q,st);if(!st.people)st.people=defaultPeople();
+  let t=parseT(g("time"));if(t==null){const m=g("go").match(/^(\d+):(\d{2})/);if(m&&+m[1]<20)t=+m[1]*60+ +m[2]}
+  cues.push({name:g("name"),go:g("go"),time:t,t:/瞬/.test(q.t)?"瞬切":"漸變",note:q.note,s:clone(st)})});
+ show={title:show.title,cues};afterLoad();toast(`已匯入 ${cues.length} 個 cue`);document.querySelector('[data-tab=cues]').click()};
+
+/* ---------- 方式二：匯出 ---------- */
+async function offer(name,data,fallback){if(DL){try{await DL.save({filename:name,data});toast("已下載");return}catch(e){if(e&&e.code==="declined")return}}fallback()}
+$("csv").onclick=()=>{renderText();const lines=$("txt").value.split("\n");if(show.title)lines.shift();
+ const csv="\ufeff"+lines.map(l=>l.split("\t").map(c=>/[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c).join(",")).join("\r\n");
+ offer((show.title||"燈光cue表")+".csv",csv,()=>{$("txt").select();toast("此處無法下載，請改用「複製文字版」")})};
+$("sheet").onclick=async()=>{if(!show.cues.length){toast("cue 表是空的");return}
+ const TW=640,TH=360,CAP=96,cols=2,n=show.cues.length,rows=Math.ceil(n/cols),HEAD=70;
+ const out=document.createElement("canvas");out.width=cols*TW+(cols+1)*20;out.height=HEAD+rows*(TH+CAP+20)+20;const o=out.getContext("2d");
+ o.fillStyle="#141217";o.fillRect(0,0,out.width,out.height);o.fillStyle="#fff";o.font="bold 30px sans-serif";o.fillText(show.title||"燈光 cue 表",20,46);
+ o.fillStyle="#9a93a3";o.font="18px sans-serif";o.fillText("怡仁堂燈光模擬器｜示意效果，實際以現場彩排為準",out.width-500,46);
+ const keepS=S,keepR=R;
+ show.cues.forEach((c,i)=>{S=clone(c.s);if(!S.people)S.people=defaultPeople();drawAlbedo();R=toRender(S);R.strobe=0;draw(0);
+  const x=20+(i%cols)*(TW+20),y=HEAD+Math.floor(i/cols)*(TH+CAP+20);o.drawImage(cv,x,y,TW,TH);
+  const d=describe(c.s);o.fillStyle="#ffb347";o.font="bold 20px sans-serif";o.fillText(`Cue ${i+1}`+(c.time!=null?`　${fmt(c.time)}`:"")+(c.name?`　${c.name}`:""),x,y+TH+26);
+  o.fillStyle="#ddd";o.font="16px sans-serif";const fit=(t,yy)=>{let s=t;while(o.measureText(s).width>TW&&s.length>4)s=s.slice(0,-2);if(s!==t)s+="…";o.fillText(s,x,yy)};
+  fit(`GO：${c.go||"—"}　轉換：${c.t}`,y+TH+50);fit(`燈具：${d.fx}（${d.area}）`,y+TH+72);fit(`顏色：${d.col||"—"}${c.note?"　備註："+c.note:""}`,y+TH+94)});
+ S=keepS;drawAlbedo();R=toRender(S);draw();
+ out.toBlob(b=>offer((show.title||"燈光cue表")+"_效果圖.png",b,()=>{$("imgOut").src=out.toDataURL("image/png");$("imgBox").hidden=false}),"image/png")};
+$("imgClose").onclick=()=>{$("imgBox").hidden=true};
+</script></body></html>
